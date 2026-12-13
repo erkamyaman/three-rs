@@ -60,11 +60,11 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// The repository the README's absolute URLs point into.
-const REPO: &str = "https://github.com/oneilltomhq/three-rs";
+const REPO: &str = "https://github.com/erkamyaman/three-rs";
 /// Raw file URLs, so crates.io (which does not rewrite relative links)
 /// renders the grid's images.
-const RAW: &str = "https://raw.githubusercontent.com/oneilltomhq/three-rs/main";
-/// The browser shell (`web/`) as GitHub Pages deploys it from `main`; each
+const RAW: &str = "https://raw.githubusercontent.com/erkamyaman/three-rs/main";
+/// The upstream browser shell on GitHub Pages; each
 /// thumbnail opens its example running there, at `?example=<name>`.
 const PAGES: &str = "https://oneilltomhq.github.io/three-rs/";
 
@@ -386,9 +386,9 @@ fn readme_grid(rows: &[&Entry]) -> String {
 
     // Our own frames, and how to put them back when a rung lands.
     out.push_str(&format!(
-        "\n<sub>Our own rendered frames, one per graded example. \
-         Each thumbnail opens the example running in your browser on WebGPU \
-         ([all of them]({PAGES})); the caption links the ported source. \
+        "\n<sub>Reference gallery from the upstream port. \
+         Each thumbnail opens the upstream WebGPU demo \
+         ([all of them]({PAGES})); the caption links the source in this repository. \
          See [`docs/gallery.md`]({REPO}/blob/main/docs/gallery.md).</sub>\n"
     ));
 

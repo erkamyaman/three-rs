@@ -1,6 +1,5 @@
 # Builds the browser shell (web/, issue #128) and deploys web/dist/ to GitHub
-# Pages, at https://oneilltomhq.github.io/three-rs/, on every push to main.
-# The README gallery's thumbnails link there.
+# Pages on pushes to main when this repository has Pages enabled.
 #
 # Pull requests run the build job only, so a change that breaks web/build.sh
 # shows up before it reaches main; only main deploys. Nothing of three.js'

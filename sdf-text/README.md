@@ -2,7 +2,7 @@
 
 A Rust port of lib3's `src/sdf-text/` module — signed-distance-field text
 rasterised from real font outlines — plus the `src/sdf/edt.js` it depends on.
-It renders through [three-rs](https://github.com/oneilltomhq/three-rs), the
+It renders through [three-rs](https://github.com/erkamyaman/three-rs), the
 crate this one is an addon to.
 
 ```rust,no_run

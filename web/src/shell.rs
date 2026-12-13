@@ -353,7 +353,7 @@ const ASSET_BASE: &str = "https://raw.githubusercontent.com/mrdoob/three.js";
 /// Our own rendered frame for each example, for the browsers that cannot run
 /// one. Same raw-GitHub URLs the README's gallery grid uses.
 const GALLERY_BASE: &str =
-    "https://raw.githubusercontent.com/oneilltomhq/three-rs/main/docs/gallery";
+    "https://raw.githubusercontent.com/erkamyaman/three-rs/main/docs/gallery";
 
 /// One running example and the browser state it needs per frame.
 ///

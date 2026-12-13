@@ -4,7 +4,7 @@ members = [".", "sdf-text", "addons/controls", "web"]
 [workspace.package]
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/oneilltomhq/three-rs"
+repository = "https://github.com/erkamyaman/three-rs"
 authors = ["Tom O'Neill"]
 rust-version = "1.90"
 

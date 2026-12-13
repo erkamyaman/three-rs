@@ -100,7 +100,7 @@ covers the clip boundary separately. Parsed Bézier keys and handles round
 through `Float32Array` precision before and after conversion from frames.
 The mixer test uses three independently timed channels and reverse seeks.
 
-**Editing differs intentionally from the pinned JS revision.** This fork
+**Editing differs intentionally from the pinned JS revision.** This implementation
 keeps handles aligned during trim, shift, subclip extraction and conversion
 to additive animation. Optimization preserves keys with handles because equal
 endpoints can still describe a moving curve. The JS editing methods can leave

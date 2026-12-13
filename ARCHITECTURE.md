@@ -129,8 +129,8 @@ public API in the page's own order. Three programs run them:
   comparator. What that grader reproduces: [`docs/grader.md`](docs/grader.md).
 - `src/bin/viewer.rs` runs them in a window. Its only seam into the renderer
   is `src/renderer/present.rs`.
-- `web/` runs them in a browser, on the browser's own WebGPU, and is
-  deployed to <https://oneilltomhq.github.io/three-rs/>.
+- `web/` runs them in a browser, on the browser's own WebGPU. The upstream
+  demo is at <https://oneilltomhq.github.io/three-rs/>.
 
 A new rung starts by dumping what three.js hands the GPU for the page
 (`tools/dump-webgpu.mjs`, [`docs/dumping.md`](docs/dumping.md)) and porting

@@ -88,9 +88,9 @@
 //! doc comments — for example the [API design note][api-md], the
 //! [scene-graph note][scene-graph-md] and the [node-system note][nodes-md].
 //!
-//! [api-md]: https://github.com/oneilltomhq/three-rs/blob/main/docs/api.md
-//! [scene-graph-md]: https://github.com/oneilltomhq/three-rs/blob/main/docs/scene-graph.md
-//! [nodes-md]: https://github.com/oneilltomhq/three-rs/blob/main/docs/nodes.md
+//! [api-md]: https://github.com/erkamyaman/three-rs/blob/main/docs/api.md
+//! [scene-graph-md]: https://github.com/erkamyaman/three-rs/blob/main/docs/scene-graph.md
+//! [nodes-md]: https://github.com/erkamyaman/three-rs/blob/main/docs/nodes.md
 //!
 //! # Example
 //!

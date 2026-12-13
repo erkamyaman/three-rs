@@ -8,7 +8,7 @@ three.js's own `examples/` page, in two places:
   numbers it illustrates. The image URLs are absolute
   `raw.githubusercontent.com` ones so the grid renders on crates.io as well as
   on GitHub. Each thumbnail opens the example running in the browser (the
-  `web/` shell, deployed to <https://oneilltomhq.github.io/three-rs/>); the
+  upstream `web/` shell, deployed to <https://oneilltomhq.github.io/three-rs/>); the
   caption under it links the ported source, and the rung's progress note when
   there is one.
 - **`target/gallery/index.html`**, local only: a filter box and one card per
