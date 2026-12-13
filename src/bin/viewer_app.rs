@@ -341,6 +341,16 @@ impl Which {
         let files = assets
             .get(self.name())
             .ok_or_else(|| format!("no asset list for {}", self.name()))?;
+        if files.is_empty() {
+            return Ok(());
+        }
+        if std::env::var("THREE_JS_DIR").is_err() && std::env::var("HOME").is_err() {
+            return Err(format!(
+                "{} needs {}. Set THREE_JS_DIR to the three.js checkout or try shadowmap.",
+                self.name(),
+                files[0]
+            ));
+        }
         let three = three_rs::testing::three_js_dir();
         for file in files {
             let path = three.join(file);

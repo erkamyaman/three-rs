@@ -48,6 +48,21 @@ fn missing_asset_points_to_the_checkout_before_starting_the_gpu() {
 }
 
 #[test]
+fn no_home_or_checkout_gives_an_actionable_asset_error() {
+    let out = Command::new(env!("CARGO_BIN_EXE_viewer"))
+        .env_remove("HOME")
+        .env_remove("THREE_JS_DIR")
+        .args(["water", "--headless"])
+        .output()
+        .unwrap();
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{error}");
+    assert!(error.contains("pool.glb"), "{error}");
+    assert!(error.contains("THREE_JS_DIR"), "{error}");
+    assert!(!error.contains("panicked"), "{error}");
+}
+
+#[test]
 fn invalid_arguments_name_the_problem_before_rendering() {
     for (args, message) in [
         (&["--frames"][..], "--frames"),
