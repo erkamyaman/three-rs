@@ -497,6 +497,17 @@ measured; add `--screenshot out.png` to keep the last frame. It also writes
 the count ladder sits beside the time one. The e2e harness writes the same
 strip per rung (`steady-strip.png`) and one for the geometry-mutation case.
 
+The viewer embeds an asset list for all 112 scenes so it can report a missing
+file before opening the GPU. After changing a scene, refresh the browser
+manifests first for graded examples. The following command reuses those
+manifests and traces the remaining examples on the GPU.
+
+```sh
+cargo test --locked --bin viewer generate_viewer_assets -- --ignored --test-threads=1
+cp target/viewer_assets.json src/bin/viewer_assets.json
+cargo test --locked --bin viewer --test viewer_cli
+```
+
 ### Addons
 
 three.js keeps its controls, loaders and helpers out of core, in

@@ -332,22 +332,18 @@ impl Which {
         self.name().trim_start_matches("webgpu_")
     }
 
-    /// Graded examples in a source checkout already declare the files their
-    /// init() opens. Diagnose a missing asset before starting the GPU or
-    /// dropping the current scene. Published crates omit the web directory.
+    /// Keep asset checks available after installation, when the source
+    /// checkout and the browser manifests may no longer exist.
     fn check_assets(self) -> Result<(), String> {
-        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("web/manifests")
-            .join(format!("{}.json", self.name()));
-        let bytes = match std::fs::read(&manifest) {
-            Ok(bytes) => bytes,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(e) => return Err(format!("cannot read {}: {e}", manifest.display())),
-        };
-        let files: Vec<String> = serde_json::from_slice(&bytes)
-            .map_err(|e| format!("cannot parse {}: {e}", manifest.display()))?;
+        let assets: std::collections::BTreeMap<&str, Vec<&str>> =
+            serde_json::from_str(include_str!("viewer_assets.json"))
+                .map_err(|e| format!("invalid viewer asset list: {e}"))?;
+        let files = assets
+            .get(self.name())
+            .ok_or_else(|| format!("no asset list for {}", self.name()))?;
+        let three = three_rs::testing::three_js_dir();
         for file in files {
-            let path = three_rs::testing::three_js_dir().join(file);
+            let path = three.join(file);
             if !path.is_file() {
                 return Err(format!(
                     "{} needs {}. Set THREE_JS_DIR to the three.js checkout or try shadowmap.",
@@ -915,7 +911,9 @@ fn write_strip(
         );
     }
 
-    strip.write_png(path.to_str().expect("the example name is UTF-8"));
+    strip
+        .try_write_png(path.to_str().expect("the example name is UTF-8"))
+        .map_err(|e| format!("cannot write strip {}: {e}", path.display()))?;
     println!("{}: wrote {}", which.name(), path.display());
     Ok(())
 }
@@ -1004,19 +1002,8 @@ fn drive(
 // Report filesystem and PNG errors to the caller,
 // including errors on the final flush, before claiming that the file exists.
 fn save_png(path: &str, width: u32, height: u32, pixels: &[u8]) -> Result<(), String> {
-    let write = || -> Result<(), png::EncodingError> {
-        if let Some(parent) = std::path::Path::new(path).parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let file = std::io::BufWriter::new(std::fs::File::create(path)?);
-        let mut encoder = png::Encoder::new(file, width, height);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder.write_header()?;
-        writer.write_image_data(pixels)?;
-        writer.finish()
-    };
-    write().map_err(|e| format!("cannot write screenshot {path:?}: {e}"))
+    three_rs::testing::try_write_png(path, width, height, pixels)
+        .map_err(|e| format!("cannot write screenshot {path:?}: {e}"))
 }
 
 /// Renders `frames` frames headless, reporting the steady-state frame time
@@ -1274,4 +1261,75 @@ fn window(which: Which, size: (u32, u32)) -> Result<(), Box<dyn std::error::Erro
 
     event_loop.run_app(&mut viewer)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod asset_tests {
+    use super::{Example, Which};
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::path::Path;
+
+    fn web_assets(name: &str) -> Option<Vec<String>> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("web/manifests")
+            .join(format!("{name}.json"));
+        match std::fs::read(&path) {
+            Ok(bytes) => Some(serde_json::from_slice(&bytes).unwrap()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => panic!("{}: {e}", path.display()),
+        }
+    }
+
+    #[test]
+    fn all_viewer_scenes_have_assets_and_match_the_browser_when_graded() {
+        let assets: BTreeMap<String, Vec<String>> =
+            serde_json::from_str(include_str!("viewer_assets.json")).unwrap();
+        assert_eq!(assets.len(), Which::ALL.len());
+        for which in Which::ALL {
+            let name = which.name();
+            let files = &assets[name];
+            if let Some(expected) = web_assets(name) {
+                assert_eq!(files, &expected, "{name}");
+            }
+            for file in files {
+                assert!(
+                    file.starts_with("examples/") && !file.contains(".."),
+                    "{file}"
+                );
+            }
+        }
+    }
+
+    // The browser manifest generator only covers graded scenes. Reuse those
+    // manifests and trace the other examples with the same IO recorder.
+    #[test]
+    #[ignore = "requires a GPU and a three.js checkout"]
+    fn generate_viewer_assets() {
+        let three = three_rs::testing::three_js_dir();
+        let mut assets = BTreeMap::new();
+        for which in Which::ALL {
+            let files = web_assets(which.name()).unwrap_or_else(|| {
+                three_rs::io::start_recording();
+                let _scene = Example::build_raw(which);
+                let paths = three_rs::io::stop_recording();
+                let files: BTreeSet<_> = paths
+                    .iter()
+                    .map(|path| {
+                        path.strip_prefix(&three)
+                            .unwrap()
+                            .to_string_lossy()
+                            .replace('\\', "/")
+                    })
+                    .collect();
+                files.into_iter().collect()
+            });
+            assets.insert(which.name(), files);
+        }
+        std::fs::create_dir_all("target").unwrap();
+        std::fs::write(
+            "target/viewer_assets.json",
+            serde_json::to_string_pretty(&assets).unwrap() + "\n",
+        )
+        .unwrap();
+    }
 }

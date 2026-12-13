@@ -29,15 +29,22 @@ fn help_and_list_work_without_a_gpu() {
 
 #[test]
 fn missing_asset_points_to_the_checkout_before_starting_the_gpu() {
-    let output = Command::new(env!("CARGO_BIN_EXE_viewer"))
-        .env("THREE_JS_DIR", env!("CARGO_TARGET_TMPDIR"))
-        .args(["materials_basic", "--headless"])
-        .output()
-        .unwrap();
-    let error = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(1), "{error}");
-    assert!(error.contains("THREE_JS_DIR"), "{error}");
-    assert!(error.contains("examples/textures/"), "{error}");
+    for (scene, missing) in [
+        ("materials_basic", "pisa"),
+        ("water", "pool.glb"),
+        ("postprocessing_sss", "nemetona.glb"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_viewer"))
+            .env("THREE_JS_DIR", env!("CARGO_TARGET_TMPDIR"))
+            .args([scene, "--headless"])
+            .output()
+            .unwrap();
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{error}");
+        assert!(!error.contains("panicked"), "{error}");
+        assert!(error.contains("THREE_JS_DIR"), "{error}");
+        assert!(error.contains(missing), "{error}");
+    }
 }
 
 #[test]

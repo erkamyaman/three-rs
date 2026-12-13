@@ -12,18 +12,20 @@ const env = { ...process.env, THREE_JS_DIR: three };
 const defaults = ['webgpu_layers', 'webgpu_lines_fat_raycasting', 'webgpu_materials_texture_manualmipmap'];
 
 function renderRust(name, out) {
+	const testName = (name === 'webgpu_clipping' || name === 'webgpu_clipping_stencil')
+		? 'clipping::' + name : name.replaceAll('-', '_');
 	const file = path.join(root, 'target/e2e', name, 'actual.png');
 	const previous = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
 	const start = BigInt(Date.now());
 	const run = spawnSync('cargo', [
 		'test', '--locked', '-p', 'three-rs', '--test', 'e2e', '--',
-		'--exact', name, '--test-threads=1', '--nocapture',
+		'--exact', testName, '--test-threads=1', '--nocapture',
 	], { cwd: root, env, encoding: 'utf8' });
 	if (run.error) throw run.error;
 	const log = path.join(out, 'rust.log');
 	fs.writeFileSync(log, run.stdout + run.stderr);
 	const fail = reason => { throw new Error(name + ' ' + reason + ' (see ' + log + ')'); };
-	if (!run.stdout.includes('test ' + name + ' ... ')) fail('the exact e2e test did not run');
+	if (!run.stdout.includes('test ' + testName + ' ... ')) fail('the exact e2e test did not run');
 	const current = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
 	if (!current?.isFile() || current.mtimeMs < start || current.mtimeNs === previous?.mtimeNs) {
 		fail('missing or stale Rust frame, expected a fresh ' + file);
