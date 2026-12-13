@@ -8,6 +8,22 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Added
 
+- Bézier animation playback for number, vector and color tracks, including
+  clip settings, per-component handles and linear fallback. Editing preserves
+  curves when keys move. See the [verification notes](docs/verification.md).
+- Reproducible comparison with three.js for math and animation, a same-device
+  [Metal diagnostic](docs/metal.md) and a checksum-verified treemap fixture helper.
+
+- **Metal on Apple targets.** `renderer::BACKENDS` is `METAL` on macOS and
+  iOS, where there is no Vulkan driver to pick, and wgpu's `metal` feature is
+  enabled for those targets only; every other target builds exactly as before.
+  `cargo test --workspace` on an Apple M4: 97 of the 100 graded examples pass,
+  with the seven renderer gates; `webgpu_layers` (190),
+  `webgpu_lines_fat_raycasting` (240) and
+  `webgpu_materials_texture_manualmipmap` (116) miss the 100-pixel limit. The
+  external-device test and the `heli` demo take `BACKENDS` instead of naming
+  Vulkan.
+
 - **`webgpu_portal`** (graded, 77 of 100000; #351): a plane whose colour is
   `pass( scenePortal, camera ).context( { getUV: () => screenUV } )` — a
   second scene, with its own `backgroundNode`, rendered inside the main
@@ -30,6 +46,14 @@ have their own sections after the release they ship with. The format follows [Ke
   `unnecessary_mut_passed` asks for `&scene`. `docs/api.md` decision 14.
 
 ### Fixed
+
+- The viewer now saves the requested frame before collecting performance
+  samples. It explains invalid arguments and missing scene assets. Try `--help`.
+- Math helpers preserve the sign of zero for clamp ties and handle negative
+  powers of two without overflowing. The full-number helper accepts powers
+  beyond the signed 32-bit range.
+- OBJ and LUT fixtures account for the platform-dependent sign of specific
+  arithmetic NaNs while preserving all other bits.
 
 - **`steady_frame_builds_nothing` overflowed its stack in a debug build**
   (#344): the e2e test's 115 `rung!` expansions shared one stack frame, and

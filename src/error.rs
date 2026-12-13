@@ -89,6 +89,11 @@ pub enum Error {
         /// The track's name.
         track: String,
     },
+    /// Bézier settings with missing or non-numeric control coordinates.
+    InvalidTangents {
+        /// The track's name.
+        track: String,
+    },
     /// A track type name that no `KeyframeTrack` subclass answers to.
     UnsupportedTrackType {
         /// The type name that was not recognized.
@@ -104,7 +109,7 @@ pub enum Error {
     },
     /// A track name `PropertyBinding` cannot parse.
     TrackName(ParseTrackNameError),
-    /// No adapter to render on — no Vulkan device natively, or
+    /// No adapter to render on — no suitable Metal or Vulkan device natively, or
     /// `navigator.gpu.requestAdapter()` resolving to null in a browser.
     /// `wanted` is the `THREE_RS_ADAPTER_NAME` filter, when one was set and
     /// matched nothing; it is always `None` on wasm32, where the browser picks
@@ -235,6 +240,9 @@ impl fmt::Display for Error {
             Self::NoKeyframes { track } => {
                 write!(f, "no keyframes in track named {track}")
             }
+            Self::InvalidTangents { track } => {
+                write!(f, "invalid Bézier tangents in track {track}")
+            }
             Self::UnsupportedTrackType { name } => write!(f, "unsupported trackType: {name}"),
             Self::UnsupportedInterpolation { value_type, track } => write!(
                 f,
@@ -242,9 +250,9 @@ impl fmt::Display for Error {
             ),
             Self::TrackName(error) => write!(f, "{error}"),
             Self::NoAdapter { wanted: Some(name) } => {
-                write!(f, "no Vulkan adapter matching THREE_RS_ADAPTER_NAME={name}")
+                write!(f, "no GPU adapter matching THREE_RS_ADAPTER_NAME={name}")
             }
-            Self::NoAdapter { wanted: None } => write!(f, "no Vulkan adapter found"),
+            Self::NoAdapter { wanted: None } => write!(f, "no GPU adapter found"),
             #[cfg(target_arch = "wasm32")]
             Self::NoAdoptedDevice => write!(
                 f,
