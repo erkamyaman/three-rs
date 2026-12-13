@@ -49,6 +49,10 @@
 //! [`FrameTimer::WARMUP`] frames have gone by, so the first frame's program
 //! builds and uploads never count.
 
+#[path = "viewer_cli.rs"]
+mod cli;
+
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -328,6 +332,33 @@ impl Which {
         self.name().trim_start_matches("webgpu_")
     }
 
+    /// Graded examples in a source checkout already declare the files their
+    /// init() opens. Diagnose a missing asset before starting the GPU or
+    /// dropping the current scene. Published crates omit the web directory.
+    fn check_assets(self) -> Result<(), String> {
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("web/manifests")
+            .join(format!("{}.json", self.name()));
+        let bytes = match std::fs::read(&manifest) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(format!("cannot read {}: {e}", manifest.display())),
+        };
+        let files: Vec<String> = serde_json::from_slice(&bytes)
+            .map_err(|e| format!("cannot parse {}: {e}", manifest.display()))?;
+        for file in files {
+            let path = three_rs::testing::three_js_dir().join(file);
+            if !path.is_file() {
+                return Err(format!(
+                    "{} needs {}. Set THREE_JS_DIR to the three.js checkout or try shadowmap.",
+                    self.name(),
+                    path.display()
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// The example after this one, for `]` and `VIEWER_AUTOSWITCH`.
     fn next(self) -> Self {
         let i = Self::ALL.iter().position(|w| *w == self).unwrap();
@@ -531,6 +562,10 @@ impl Viewer {
         if which == self.which {
             return;
         }
+        if let Err(err) = which.check_assets() {
+            eprintln!("viewer: {err}");
+            return;
+        }
         println!("switching to {}", which.name());
         self.which = which;
         // Drop the old scene (and its device) before the new one is built.
@@ -657,7 +692,7 @@ impl ApplicationHandler for Viewer {
                 .expect("three-rs viewer: cannot create a window"),
         );
 
-        // A Vulkan surface needs the instance to carry the display handle, so
+        // The window surface needs the instance to carry the display handle, so
         // the instance is created here and handed to the renderer.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: three_rs::BACKENDS,
@@ -842,7 +877,25 @@ impl ApplicationHandler for Viewer {
 /// reason: the time says a frame is cheap, the counts say why — a frame that
 /// re-uploads a live geometry or rebuilds a program shows an orange line here
 /// while staying well inside the time ceiling.
-fn write_strip(which: Which, scene: &mut Example) {
+fn write_strip(
+    which: Which,
+    scene: &mut Example,
+    screenshot: Option<&str>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = std::path::Path::new("target/e2e").join(which.name());
+    std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    let path = dir.join("strip.png");
+    if path.try_exists()? {
+        if !path.is_file() {
+            return Err(format!("cannot write strip to {}", path.display()).into());
+        }
+        if let Some(shot) = screenshot {
+            if std::fs::canonicalize(shot)? == path.canonicalize()? {
+                eprintln!("viewer: skipping the strip to preserve the screenshot at {shot}");
+                return Ok(());
+            }
+        }
+    }
     let strip = three_rs::testing::strip(
         scene,
         |scene| scene.renderer(),
@@ -851,8 +904,7 @@ fn write_strip(which: Which, scene: &mut Example) {
             ("", &mut |_: &mut Example| {}),
             ("", &mut |_: &mut Example| {}),
         ],
-    )
-    .expect("three-rs viewer: the strip could not be read back");
+    )?;
 
     for (index, frame) in strip.frames.iter().enumerate() {
         println!(
@@ -863,31 +915,41 @@ fn write_strip(which: Which, scene: &mut Example) {
         );
     }
 
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/e2e")
-        .join(which.name());
-    std::fs::create_dir_all(&dir).expect("three-rs viewer: cannot create the strip directory");
-    let path = dir.join("strip.png");
-    strip.write_png(path.to_str().expect("three-rs viewer: the path is UTF-8"));
+    strip.write_png(path.to_str().expect("the example name is UTF-8"));
     println!("{}: wrote {}", which.name(), path.display());
+    Ok(())
 }
 
 /// Drives `--orbit` / `--zoom` / `--pan` through the example's own controls,
 /// as synthetic events, so that what a flag renders is exactly what the same
 /// drag on the window would.
-fn drive(scene: &mut Example, size: (u32, u32), orbit: (f64, f64), zoom: f64, pan: (f64, f64)) {
+fn drive(
+    scene: &mut Example,
+    size: (u32, u32),
+    orbit: (f64, f64),
+    zoom: f64,
+    pan: (f64, f64),
+) -> Result<(), &'static str> {
     if orbit == (0.0, 0.0) && zoom == 0.0 && pan == (0.0, 0.0) {
-        return;
+        return Ok(());
     }
 
     let centre = (size.0 as f64 / 2.0, size.1 as f64 / 2.0);
-    let Some((controls, mut camera)) = scene.controls_and_camera() else {
-        eprintln!(
-            "--orbit/--zoom/--pan ignored: this example's page creates no OrbitControls, \
-             so neither does it"
-        );
-        return;
-    };
+    let (controls, mut camera) = scene
+        .controls_and_camera()
+        .ok_or("this example has no OrbitControls for --orbit, --zoom or --pan")?;
+    if !controls.enabled {
+        return Err("this example disables OrbitControls");
+    }
+    if orbit != (0.0, 0.0) && !controls.enable_rotate {
+        return Err("this example disables --orbit");
+    }
+    if zoom != 0.0 && !controls.enable_zoom {
+        return Err("this example disables --zoom");
+    }
+    if pan != (0.0, 0.0) && !controls.enable_pan {
+        return Err("this example disables --pan");
+    }
 
     let at = |button: OrbitButton, x: f64, y: f64| PointerEvent {
         pointer_id: 1,
@@ -936,25 +998,45 @@ fn drive(scene: &mut Example, size: (u32, u32), orbit: (f64, f64), zoom: f64, pa
         );
         controls.pointer_up(&at(OrbitButton::Right, centre.0 + pan.0, centre.1 + pan.1));
     }
+    Ok(())
+}
+
+// Report filesystem and PNG errors to the caller,
+// including errors on the final flush, before claiming that the file exists.
+fn save_png(path: &str, width: u32, height: u32, pixels: &[u8]) -> Result<(), String> {
+    let write = || -> Result<(), png::EncodingError> {
+        if let Some(parent) = std::path::Path::new(path).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+        let mut encoder = png::Encoder::new(file, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header()?;
+        writer.write_image_data(pixels)?;
+        writer.finish()
+    };
+    write().map_err(|e| format!("cannot write screenshot {path:?}: {e}"))
 }
 
 /// Renders `frames` frames headless, reporting the steady-state frame time
 /// (`--headless`), and with `path` also writes the canvas as a PNG plus the
 /// result of `Renderer::present()` into an off-screen `bgra8unorm` texture, so
 /// the blit the window uses is covered too (`--screenshot`).
-#[allow(clippy::too_many_arguments)] // internal to the viewer binary
-fn screenshot(
-    which: Which,
-    size: (u32, u32),
-    frames: u32,
-    path: Option<&str>,
-    orbit: (f64, f64),
-    zoom: f64,
-    pan: (f64, f64),
-    pinned: &[(String, f64)],
-    // `series` is `--times`: one file per time, named `<stem>_<t>.png`.
-    series: bool,
-) {
+fn screenshot(options: cli::Options) -> Result<(), Box<dyn std::error::Error>> {
+    let cli::Options {
+        which,
+        size,
+        frames,
+        shot,
+        orbit,
+        zoom,
+        pan,
+        pinned,
+        series,
+        ..
+    } = options;
+    let path = shot.as_deref();
     if !pinned.is_empty() {
         for (index, (label, time)) in pinned.iter().enumerate() {
             // `--time` / `--times`: the page's clock stands still at T, which
@@ -977,20 +1059,30 @@ fn screenshot(
                 );
             }
             scene.set_size(size.0, size.1);
-            drive(&mut scene, size, orbit, zoom, pan);
+            drive(&mut scene, size, orbit, zoom, pan)?;
 
-            for _ in 0..frames.max(1) {
+            for _ in 0..frames {
                 scene.animate();
             }
 
-            let Some(path) = path else { continue };
-            let (width, height, pixels) = scene.renderer().read_canvas_pixels().unwrap();
+            let Some(path) = path else {
+                scene
+                    .renderer()
+                    .device()
+                    .poll(wgpu::PollType::wait_indefinitely())?;
+                println!(
+                    "{}: rendered {frames} frame(s) at pinned t={time}s",
+                    which.name()
+                );
+                continue;
+            };
+            let (width, height, pixels) = scene.renderer().read_canvas_pixels()?;
             let out = if !series {
                 path.to_string()
             } else {
-                format!("{}_{label}.png", path.trim_end_matches(".png"))
+                format!("{}_{label}.png", path.strip_suffix(".png").unwrap_or(path))
             };
-            three_rs::testing::write_png(&out, width, height, &pixels);
+            save_png(&out, width, height, &pixels)?;
             println!(
                 "wrote {out} ({width}x{height}) at pinned t={time}s \
                  (Date.now() = performance.now() = {}ms)",
@@ -999,7 +1091,7 @@ fn screenshot(
         }
 
         three_rs::testing::pin_time(None);
-        return;
+        return Ok(());
     }
 
     let mut scene = Example::build(which, None);
@@ -1008,21 +1100,20 @@ fn screenshot(
         scene.renderer().adapter_info().name.clone()
     );
     scene.set_size(size.0, size.1);
-    drive(&mut scene, size, orbit, zoom, pan);
+    drive(&mut scene, size, orbit, zoom, pan)?;
 
     // Each frame is timed from the example's `animate()` to the GPU finishing
     // it — there is no vsync here, so this is the whole cost of a frame, the
     // number the e2e harness's steady-frame ceiling is compared against. The
     // clock runs, so the example animates exactly as it does in the window.
     let mut timer = FrameTimer::new();
-    for frame in 0..frames.max(1) {
+    for frame in 0..frames {
         let t0 = Instant::now();
         scene.animate();
         scene
             .renderer()
             .device()
-            .poll(wgpu::PollType::wait_indefinitely())
-            .unwrap();
+            .poll(wgpu::PollType::wait_indefinitely())?;
         let elapsed = t0.elapsed();
         timer.record(elapsed);
         if std::env::var("VIEWER_TRACE").is_ok() {
@@ -1037,12 +1128,21 @@ fn screenshot(
         timer.report()
     );
 
-    write_strip(which, &mut scene);
+    // The diagnostic strip animates three more frames. Save the requested
+    // frame and its presentation first, while they still show frame N.
+    if let Some(path) = path {
+        save_frame(&mut scene, path, frames)?;
+    }
+    write_strip(which, &mut scene, path)
+}
 
-    let Some(path) = path else { return };
-
-    let (width, height, pixels) = scene.renderer().read_canvas_pixels().unwrap();
-    three_rs::testing::write_png(path, width, height, &pixels);
+fn save_frame(
+    scene: &mut Example,
+    path: &str,
+    frames: u32,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let (width, height, pixels) = scene.renderer().read_canvas_pixels()?;
+    save_png(path, width, height, &pixels)?;
     println!("wrote {path} ({width}x{height}) after {frames} frame(s)");
 
     // And the present path, into the format a Wayland surface hands out.
@@ -1063,7 +1163,9 @@ fn screenshot(
         view_formats: &[],
     });
     let view = target.create_view(&Default::default());
-    assert!(scene.renderer().present(&view, format));
+    if !scene.renderer().present(&view, format) {
+        return Err("nothing to present for screenshot".into());
+    }
 
     let bytes_per_row = (width * 4).div_ceil(256) * 256;
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1098,8 +1200,8 @@ fn screenshot(
 
     let slice = buffer.slice(..);
     slice.map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let padded = slice.get_mapped_range().unwrap().to_vec();
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    let padded = slice.get_mapped_range()?.to_vec();
     buffer.unmap();
 
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
@@ -1111,122 +1213,44 @@ fn screenshot(
         }
     }
 
-    let present_path = path.replace(".png", "") + ".present.png";
-    three_rs::testing::write_png(&present_path, width, height, &rgba);
+    let stem = path.strip_suffix(".png").unwrap_or(path);
+    let present_path = format!("{stem}.present.png");
+    save_png(&present_path, width, height, &rgba)?;
     println!("wrote {present_path} (the blit Renderer::present() does)");
+    Ok(())
 }
 
 /// The viewer's entry point; `src/bin/viewer.rs` calls it on every target but
 /// wasm32.
-pub fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-
-    let mut which = Which::ALL[0];
-    let mut size = (800u32, 500u32);
-    let mut frames = 1u32;
-    let mut shot: Option<String> = None;
-    let mut headless = false;
-    let mut orbit = (0.0f64, 0.0f64);
-    let mut zoom = 0.0f64;
-    let mut pan = (0.0f64, 0.0f64);
-    // `--time` / `--times`: the label is kept as typed, for the file name.
-    let mut pinned: Vec<(String, f64)> = Vec::new();
-    let mut series = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--list" => {
-                println!("{}", Which::list());
-                return;
-            }
-            "--headless" => headless = true,
-            "--screenshot" => {
-                i += 1;
-                shot = Some(args[i].clone());
-            }
-            "--orbit" => {
-                i += 1;
-                orbit.0 = args[i].parse().expect("--orbit takes two numbers");
-                i += 1;
-                orbit.1 = args[i].parse().expect("--orbit takes two numbers");
-            }
-            "--time" => {
-                i += 1;
-                let label = args[i].clone();
-                let time = label.parse().expect("--time takes a number of seconds");
-                pinned = vec![(label, time)];
-                series = false;
-            }
-            "--times" => {
-                i += 1;
-                series = true;
-                pinned = args[i]
-                    .split(',')
-                    .map(|part| {
-                        let label = part.trim().to_string();
-                        let time = label
-                            .parse()
-                            .expect("--times takes a comma-separated list of seconds");
-                        (label, time)
-                    })
-                    .collect();
-            }
-            "--pan" => {
-                i += 1;
-                pan.0 = args[i].parse().expect("--pan takes two numbers");
-                i += 1;
-                pan.1 = args[i].parse().expect("--pan takes two numbers");
-            }
-            "--zoom" => {
-                i += 1;
-                zoom = args[i].parse().expect("--zoom takes a number");
-            }
-            "--frames" => {
-                i += 1;
-                frames = args[i].parse().expect("--frames takes a number");
-            }
-            "--width" => {
-                i += 1;
-                size.0 = args[i].parse().expect("--width takes a number");
-            }
-            "--height" => {
-                i += 1;
-                size.1 = args[i].parse().expect("--height takes a number");
-            }
-            other => match Which::parse(other) {
-                Some(w) => which = w,
-                None => {
-                    eprintln!(
-                        "usage: viewer <example | index> [--headless] [--screenshot out.png] \
-                         [--frames N] [--width W] [--height H] [--orbit DX DY] \
-                         [--zoom NOTCHES] [--pan DX DY] [--time T | --times T1,T2,...]\n\
-                         \x20      viewer --list\n\nexamples:\n{}",
-                        Which::list()
-                    );
-                    std::process::exit(2);
-                }
-            },
+pub fn main() -> ExitCode {
+    let options = match cli::parse() {
+        Ok(Some(options)) => options,
+        Ok(None) => return ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("viewer: {err}\nTry viewer --help");
+            return ExitCode::from(2);
         }
-        i += 1;
+    };
+    if let Err(err) = options.which.check_assets() {
+        eprintln!("viewer: {err}");
+        return ExitCode::FAILURE;
     }
-
-    if headless || shot.is_some() {
-        screenshot(
-            which,
-            size,
-            frames,
-            shot.as_deref(),
-            orbit,
-            zoom,
-            pan,
-            &pinned,
-            series,
-        );
-        return;
+    let result = if options.headless {
+        screenshot(options)
+    } else {
+        window(options.which, options.size)
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("viewer: {err}");
+            ExitCode::FAILURE
+        }
     }
+}
 
-    let event_loop = EventLoop::new().expect("three-rs viewer: no event loop");
+fn window(which: Which, size: (u32, u32)) -> Result<(), Box<dyn std::error::Error>> {
+    let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
 
     let now = Instant::now();
@@ -1248,7 +1272,6 @@ pub fn main() {
         last_switch: now,
     };
 
-    event_loop
-        .run_app(&mut viewer)
-        .expect("three-rs viewer: event loop failed");
+    event_loop.run_app(&mut viewer)?;
+    Ok(())
 }
