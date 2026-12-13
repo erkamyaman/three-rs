@@ -865,6 +865,48 @@ impl ApplicationHandler for Viewer {
 
 // ------------------------------------------------------------ headless mode
 
+fn presentation_path(shot: &str) -> String {
+    let stem = shot.strip_suffix(".png").unwrap_or(shot);
+    format!("{stem}.present.png")
+}
+
+// The two images already exist when the diagnostic strip runs. Comparing
+// file identities also covers hard links, which have different canonical paths.
+fn aliases_frame(strip: &std::path::Path, shot: &str) -> std::io::Result<bool> {
+    Ok(same_file::is_same_file(strip, shot)?
+        || same_file::is_same_file(strip, presentation_path(shot))?)
+}
+
+#[cfg(test)]
+#[test]
+fn protects_both_saved_images_from_strip_aliases() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("three-rs-strip-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let primary = dir.join("out.png");
+    let shot = primary.to_str().unwrap();
+    let present = std::path::PathBuf::from(presentation_path(shot));
+    let strip = dir.join("strip.png");
+    fs::write(&primary, b"canvas").unwrap();
+    fs::write(&present, b"present").unwrap();
+    fs::write(&strip, b"other").unwrap();
+    assert!(!aliases_frame(&strip, shot).unwrap());
+    fs::remove_file(&strip).unwrap();
+    for file in [&primary, &present] {
+        assert!(aliases_frame(file, shot).unwrap());
+        fs::hard_link(file, &strip).unwrap();
+        assert!(aliases_frame(&strip, shot).unwrap());
+        fs::remove_file(&strip).unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(file, &strip).unwrap();
+            assert!(aliases_frame(&strip, shot).unwrap());
+            fs::remove_file(&strip).unwrap();
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
 /// The count half of the performance ladder: three more frames of the example,
 /// tiled into `target/e2e/<example>/strip.png` with each frame's draw calls and
 /// build counts in the gutter under it (issue #68).
@@ -886,8 +928,8 @@ fn write_strip(
             return Err(format!("cannot write strip to {}", path.display()).into());
         }
         if let Some(shot) = screenshot {
-            if std::fs::canonicalize(shot)? == path.canonicalize()? {
-                eprintln!("viewer: skipping the strip to preserve the screenshot at {shot}");
+            if aliases_frame(&path, shot)? {
+                eprintln!("viewer: skipping the strip to preserve the saved images for {shot}");
                 return Ok(());
             }
         }
@@ -1129,7 +1171,26 @@ fn save_frame(
     frames: u32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (width, height, pixels) = scene.renderer().read_canvas_pixels()?;
+    let present_path = presentation_path(path);
+    let check_distinct = || -> Result<(), Box<dyn std::error::Error>> {
+        if std::path::Path::new(&present_path).try_exists()?
+            && same_file::is_same_file(path, &present_path)?
+        {
+            return Err(
+                format!("presentation output {present_path} aliases screenshot {path}").into(),
+            );
+        }
+        Ok(())
+    };
+    // A dangling symlink may only start resolving when we create the first PNG.
+    let existed = std::path::Path::new(path).try_exists()?;
+    if existed {
+        check_distinct()?;
+    }
     save_png(path, width, height, &pixels)?;
+    if !existed {
+        check_distinct()?;
+    }
     println!("wrote {path} ({width}x{height}) after {frames} frame(s)");
 
     // And the present path, into the format a Wayland surface hands out.
@@ -1200,8 +1261,6 @@ fn save_frame(
         }
     }
 
-    let stem = path.strip_suffix(".png").unwrap_or(path);
-    let present_path = format!("{stem}.present.png");
     save_png(&present_path, width, height, &rgba)?;
     println!("wrote {present_path} (the blit Renderer::present() does)");
     Ok(())

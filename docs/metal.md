@@ -24,10 +24,13 @@ failure stays a failure. Exit 0 means both renders passed against the reference
 and each other. Exit 2 indicates an incomplete run, such as a missing test,
 stale PNG, wrong image size, browser error or unverified GPU.
 
-Each run writes a new `target/metal-parity-*/report.json` with the three.js
-commit, browser and both adapters. The example folders include `rust.log`,
+The script writes `target/metal-parity-*/report.json` only after every
+example finishes. If a browser error stops the run, the script exits 2
+without a report and the example folders may be incomplete. The report lists
+the three.js commit, browser and both adapters. Completed folders include `rust.log`,
 `rust.png`, Chrome's `actual_full.png` and the [GPU dump](dumping.md).
-Each example name must match a top-level e2e test and a three.js page.
+Use the three.js page name, including any hyphens. The diagnostic runs the
+corresponding Rust test even if the default e2e suite ignores it.
 Run one diagnostic at a time since the tests also write `target/e2e/`.
 
 ## Results on Apple M4

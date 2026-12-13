@@ -19,7 +19,7 @@ function renderRust(name, out) {
 	const start = BigInt(Date.now());
 	const run = spawnSync('cargo', [
 		'test', '--locked', '-p', 'three-rs', '--test', 'e2e', '--',
-		'--exact', testName, '--test-threads=1', '--nocapture',
+		'--exact', testName, '--include-ignored', '--test-threads=1', '--nocapture',
 	], { cwd: root, env, encoding: 'utf8' });
 	if (run.error) throw run.error;
 	const log = path.join(out, 'rust.log');
