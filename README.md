@@ -47,6 +47,7 @@ Press `[` and `]` to switch examples and Esc to quit. Run the viewer with
 [Set up three.js](#building) for examples that use its textures or models.
 
 [Check the math and animation port](docs/verification.md) ·
+[Time 600 curves across the Node boundary](docs/verification.md#reproduce-the-curve-benchmark) ·
 [Compare Metal with the original JS](docs/metal.md) ·
 [Read the coverage table](docs/parity.md)
 
