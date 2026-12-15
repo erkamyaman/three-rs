@@ -6,7 +6,7 @@ members = [".", "sdf-text", "addons/controls", "web"]
 [workspace.dependencies]
 wgpu = { version = "31.0.1", default-features = false }
 # The scanned-head volume is distributed as one deflated ZIP entry.
-zip = { version = "2.6", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.package]
 edition = "2021"

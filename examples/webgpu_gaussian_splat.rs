@@ -1,5 +1,5 @@
 //! The default model from webgpu_gaussian_splat, Lion by Renaud
-//! (https://superspl.at/scene/56155c3f, CC BY 4.0). Load the upstream asset
+//! (<https://superspl.at/scene/56155c3f>, CC BY 4.0). Load the upstream asset
 //! locally. The two alternate formats and the inspector are not included.
 #[path = "gaussian_splat/billboards.rs"]
 mod billboards;

@@ -48,7 +48,7 @@ struct BoneTrack {
 }
 
 /// Retarget a source clip at its native sampling rate. The resulting clip
-/// binds to the target mesh via .bones[name] tracks. Call this before
+/// binds to the target mesh via `.bones[name]` tracks. Call this before
 /// starting playback. It leaves the target skeleton at the last sampled pose.
 ///
 /// Returns None if there is no finite animation to sample, no skeleton on
