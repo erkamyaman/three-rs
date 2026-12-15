@@ -49,6 +49,10 @@ pub struct SetupContext {
     /// both change the generated code, so they are part of the program's cache
     /// key by construction.
     pub lights: Vec<LightDesc>,
+    /// Optional live point-light arrays for the physical lighting model.
+    pub dynamic_point_lights: Option<crate::addons::dynamic_lighting::DynamicPointLights>,
+    /// Forward+ grid shared by all participating materials in this render.
+    pub clustered_lighting: Option<crate::addons::clustered_lighting::ClusteredLighting>,
     /// `getEntry( geometry )` when the geometry has morph attributes: what
     /// `NodeMaterial.setupPosition()` needs to emit `morphReference()`.
     pub morph: Option<crate::nodes::morph::MorphEntry>,
@@ -73,9 +77,9 @@ pub struct SetupContext {
     /// `geometry.getAttribute( 'color' ).itemSize` —
     /// `VertexColorNode.generate()`'s
     /// `builder.getTypeFromAttribute( geometryAttribute )`. 4 is glTF `COLOR_0`
-    /// as `VEC4` and is read whole; anything else — including 0, a geometry
-    /// with no `color` attribute — takes the three-component form, widened to a
-    /// `vec4` with an alpha of 1. It is part of the program's cache key,
+    /// as `VEC4` and is read whole. 3 is widened to a `vec4` with alpha 1.
+    /// 0 means there is no `color` attribute, so the base color remains
+    /// unchanged. It is part of the program's cache key,
     /// because it changes the vertex attribute's WGSL type.
     pub vertex_color_size: usize,
     /// `builder.renderer.lighting.enabled === false` — the pass was rendered
@@ -177,11 +181,26 @@ impl SetupContext {
 #[doc(hidden)]
 pub struct AoContext {
     pub node: NodeRef,
+    /// Indirect diffuse irradiance, already divided by the pass AO.
+    pub gi: Option<NodeRef>,
+}
+
+impl AoContext {
+    pub(crate) fn with_gi(ao: NodeRef, gi: NodeRef) -> Self {
+        // builtinGIContext: the lighting model multiplies the whole indirect
+        // term by AO later. Cancel out this factor only for the new light.
+        let node = ao.max(0.001);
+        Self {
+            gi: Some(gi.div(node.clone())),
+            node,
+        }
+    }
 }
 
 impl std::hash::Hash for AoContext {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.node.key().hash(state);
+        self.gi.as_ref().map(NodeRef::key).hash(state);
     }
 }
 
@@ -321,6 +340,10 @@ pub fn shadow_material_for(
     // material.alphaMap`: a cut-away texel casts no shadow.
     material.alpha_test = source.alpha_test;
     material.alpha_map = source.alpha_map.clone();
+    // Renderer._getShadowNodes carries the source's position graph into
+    // the override. Procedural instancing can place every box in that graph.
+    material.position_node = source.position_node.clone();
+    material.copy_displacement_from(source);
     // `Fn( ( [ color ] ) => { maskNode.not().discard(); return color; } )`.
     material.mask_node = source.mask_node.clone();
     material
@@ -381,15 +404,20 @@ fn setup_diffuse_color(
     // `if ( this.vertexColors === true && geometry.hasAttribute( 'color' ) )
     // colorNode = colorNode.mul( vertexColor() )` — the same step for every
     // lighting model, which is what lets one `LineSegments` carry a hue per
-    // vertex. See `vertex_color()` for the `hasAttribute` half.
+    // vertex. A BatchedMesh can supply a per-instance color texture alone,
+    // so a missing geometry color must not zero out the batch color.
     // `Line2NodeMaterial` is the exception: a `LineSegmentsGeometry` has no
     // `color` attribute (it carries `instanceColorStart` / `instanceColorEnd`),
     // so three's `geometry.hasAttribute( 'color' )` is false and the base
     // multiply is skipped. Its own `setupDiffuseColor()` selects the colour per
     // end instead — see [`crate::materials::line2::setup_diffuse_color`].
-    let color = match material.vertex_colors && material.kind != MaterialKind::Line2 {
-        true => color.mul(vertex_color(ctx.vertex_color_size)),
-        false => color,
+    let color = if material.vertex_colors
+        && ctx.vertex_color_size != 0
+        && material.kind != MaterialKind::Line2
+    {
+        color.mul(vertex_color(ctx.vertex_color_size))
+    } else {
+        color
     };
 
     // `if ( object.instanceColor ) colorNode = instanceColor.mul( colorNode )`
@@ -416,7 +444,9 @@ fn setup_diffuse_color(
     // materialOpacity` — a node *replaces* the uniform rather than scaling it,
     // so a material with an `opacityNode` never reads `material.opacity`.
     let opacity = match &material.opacity_node {
-        Some(node) => to_float(node.clone()),
+        // Resolve Fn() in the same context as colorNode. A sprite's
+        // positionView is the billboarded vec4 shared with its fog.
+        Some(node) => to_float(resolve_fn_call(node)),
         None => material_opacity_for(material),
     };
     fragment.push(diffuse_color().w().assign(diffuse_color().w().mul(opacity)));
@@ -628,6 +658,18 @@ fn setup_inner(
     // second, so the bind matrix sees the morphed position.
     if let Some(entry) = &ctx.skin {
         pre_vertex.extend(crate::nodes::skinning::skinning(entry));
+    }
+
+    // NodeMaterial.setupPosition(): read the red channel along the map's
+    // transformed UV. The builder samples level zero in the vertex stage.
+    if let Some(map) = &material.displacement_map {
+        let scalar = |source| uniform(source, Type::F32, UniformGroup::Object, None);
+        let height = texture(map)
+            .x()
+            .mul(scalar(UniformSource::MaterialDisplacementScale))
+            .add(scalar(UniformSource::MaterialDisplacementBias));
+        let offset = normal_local().normalize().mul(height);
+        pre_vertex.push(position_local().assign(position_local().add(offset)));
     }
 
     //
@@ -1113,12 +1155,26 @@ pub fn output_fragment_node(
 /// unpremultiply, then `toneMapping` — which `ToneMappingNode` applies to the
 /// colour only — then the sRGB OETF and the premultiply back.
 pub fn render_output(color: NodeRef, tone_mapping: ToneMapping) -> NodeRef {
+    render_output_in_space(color, tone_mapping, crate::ColorSpace::Srgb)
+}
+
+/// Resolve a `renderOutput()` for the current target. Offscreen passes can
+/// stay in linear working space until the final composite. Even in that case
+/// Three clamps alpha and handles transparent pixels before writing the MRT.
+pub fn render_output_in_space(
+    color: NodeRef,
+    tone_mapping: ToneMapping,
+    output_space: crate::ColorSpace,
+) -> NodeRef {
     let clamped = vec4_join(vec![color.rgb(), color.a().clamp(float(0.0), float(1.0))]);
     let unpremultiplied = unpremultiply_alpha(clamped);
     // `outputNode.toneMapping( toneMapping )` with the renderer's
     // `toneMappingExposure` uniform.
     let mapped = tone_mapping_node(tone_mapping, tone_mapping_exposure(), unpremultiplied);
-    let encoded = vec4_join(vec![srgb_transfer_oetf(mapped.clone().rgb()), mapped.a()]);
+    let encoded = match output_space {
+        crate::ColorSpace::Srgb => vec4_join(vec![srgb_transfer_oetf(mapped.rgb()), mapped.a()]),
+        crate::ColorSpace::LinearSrgb | crate::ColorSpace::NoColorSpace => mapped,
+    };
     premultiply_alpha(encoded)
 }
 
@@ -1178,7 +1234,7 @@ fn setup_normal_flow(
     // that is where `sRGBTransferEOTF` comes from, and it is the only
     // material on the ladder that emits the EOTF rather than the OETF.
     let opacity = match &material.opacity_node {
-        Some(node) => to_float(node.clone()),
+        Some(node) => to_float(resolve_fn_call(node)),
         None => material_opacity_for(material),
     };
     fragment.push(diffuse_color().assign(srgb_to_working(vec4_join(vec![
@@ -1397,10 +1453,31 @@ fn setup_phong(
                 phong::direct_light(
                     light,
                     material.received_shadow_position_node.as_ref(),
-                    specular,
+                    specular.then(|| material_specular_strength(material)),
                     fragment,
                 );
             }
+        }
+
+        if let Some(grid) = &ctx.clustered_lighting {
+            // Hoist zero initializers outside the per-fragment light loop.
+            fragment.push(direct_diffuse());
+            fragment.push(direct_specular());
+            fragment.push(grid.direct(|direction, color, body| {
+                phong::direct(
+                    direction,
+                    color,
+                    specular.then(|| material_specular_strength(material)),
+                    body,
+                );
+            }));
+        }
+
+        // NodeMaterial.setupLightMap adds an IrradianceNode after the scene
+        // lights. It contributes to indirect diffuse before the AO multiply.
+        setup_irradiance(material, ctx, fragment);
+        if specular && material.light_map.is_some() && !ctx.lighting_disabled {
+            fragment.push(irradiance().assign(irradiance().add(material_light_map(material))));
         }
 
         // `AONode`, after the scene's lights and before `indirect()`. A pass
@@ -1500,7 +1577,10 @@ fn setup_ambient_occlusion(
     ctx: &SetupContext,
     fragment: &mut Vec<NodeRef>,
 ) -> bool {
-    let map_ao = material.ao_map.as_ref().map(|_| material_ao(material));
+    let map_ao = material
+        .ao_node
+        .clone()
+        .or_else(|| material.ao_map.as_ref().map(|_| material_ao(material)));
     // `builtinAOContext`'s `getAO`: `if ( material.transparent === true )
     // return inputNode;`.
     let context_ao = ctx
@@ -1516,6 +1596,19 @@ fn setup_ambient_occlusion(
 
     fragment.push(ambient_occlusion_property().assign(ao_node));
     true
+}
+
+/// The irradiance light added by NodeMaterial.setupMaterialLightings.
+fn setup_irradiance(
+    material: &MeshBasicNodeMaterial,
+    ctx: &SetupContext,
+    fragment: &mut Vec<NodeRef>,
+) {
+    if !material.transparent && !ctx.lighting_disabled {
+        if let Some(gi) = ctx.ambient_occlusion.as_ref().and_then(|ao| ao.gi.clone()) {
+            fragment.push(irradiance().assign(irradiance().add(gi)));
+        }
+    }
 }
 
 /// `AONode( context.ambientOcclusion )` — the last of
@@ -1757,6 +1850,7 @@ fn setup_standard(
     } else {
         None
     };
+    let use_dispersion = table.reads(Field::Dispersion) && material.dispersion > 0.0;
     if opaque_frame.is_some() {
         // `MaterialNode.TRANSMISSION`: the factor times the map's red channel.
         let transmission_value = match &material.transmission_map {
@@ -1772,6 +1866,9 @@ fn setup_standard(
         fragment.push(thickness().assign(thickness_value));
         fragment.push(attenuation_distance().assign(material_attenuation_distance()));
         fragment.push(attenuation_color().assign(material_attenuation_color()));
+        if use_dispersion {
+            fragment.push(dispersion().assign(material_dispersion()));
+        }
     }
 
     fragment.push(emissive_color().assign(material_emissive_value(material)));
@@ -1787,9 +1884,15 @@ fn setup_standard(
     // stands as it is: `DiffuseColor.rgb`.
     let scene_lighting = material.lights && !ctx.lighting_disabled;
     let material_environment = material
-        .pmrem_env
+        .env_node
         .clone()
-        .map(environment::Environment::Pmrem);
+        .map(environment::Environment::Node)
+        .or_else(|| {
+            material
+                .pmrem_env
+                .clone()
+                .map(environment::Environment::Pmrem)
+        });
     let environment = material_environment
         .as_ref()
         .or(ctx.environment.as_ref())
@@ -1802,15 +1905,30 @@ fn setup_standard(
 
     // The `AONode` is one of the `materialLightings` too, so an occluded
     // material runs the chain even with no light and no environment.
-    let outgoing = if scene_lighting && (environment.is_some() || has_ao || !lights.is_empty()) {
-        let model = Physical::start(
+    let outgoing = if scene_lighting
+        && (environment.is_some()
+            || has_ao
+            || !lights.is_empty()
+            || ctx.dynamic_point_lights.is_some()
+            || ctx.clustered_lighting.is_some())
+    {
+        let mut model = Physical::start(
             use_sheen,
             use_clearcoat,
             use_diffuse_roughness,
             use_iridescence,
+            use_dispersion,
             opaque_frame,
             fragment,
         );
+        if table.reads(Field::RetroreflectivityNode) {
+            model
+                .retroreflectivity
+                .clone_from(&material.retroreflectivity_node);
+        }
+        if table.reads(Field::Subsurface) {
+            model.subsurface.clone_from(&material.subsurface);
+        }
 
         // `LightingContextNode`'s five accumulators. three.js declares each at
         // the point of its first use; hoisting the zeros here is the one
@@ -1834,6 +1952,14 @@ fn setup_standard(
             );
         }
 
+        if let Some(batch) = &ctx.dynamic_point_lights {
+            fragment.push(batch.direct(&model));
+        }
+        if let Some(grid) = &ctx.clustered_lighting {
+            fragment
+                .push(grid.direct(|direction, color, body| model.direct(direction, color, body)));
+        }
+        setup_irradiance(material, ctx, fragment);
         model.indirect_diffuse(fragment);
         // `EnvironmentNode` is a lighting node, so its two `addAssign`s land
         // between `indirectDiffuse()` and `indirectSpecular()` — and with them
@@ -1893,6 +2019,7 @@ mod tests {
         target.texture().set_format(wgpu::TextureFormat::R8Unorm);
         AoContext {
             node: texture_uv(&target.texture(), screen_uv()).x(),
+            gi: None,
         }
     }
 
@@ -1916,6 +2043,59 @@ mod tests {
 
     fn standard() -> MeshBasicNodeMaterial {
         MeshBasicNodeMaterial::standard(Color::from_hex(0xe0d8d0), 0.9, 0.0)
+    }
+
+    #[test]
+    fn procedural_position_is_preserved_in_shadows() {
+        use crate::nodes::tsl::{position_local, vec3};
+
+        let mut material = standard();
+        let position = position_local().add(vec3(0., 3.25, 0.));
+        material.position_node = Some(position.clone());
+        let shadow = shadow_material(&material);
+        assert_eq!(shadow.position_node.as_ref().unwrap().key(), position.key());
+        let ctx = SetupContext::default();
+        for m in [&material, &shadow] {
+            let vertex = NodeBuilder::new().build(&setup(m, &ctx, None)).vertex_wgsl;
+            assert!(vertex.contains("3.25"), "{vertex}");
+        }
+    }
+
+    #[test]
+    fn displacement_precedes_instancing_and_is_preserved_in_shadows() {
+        let mut material = standard();
+        let ctx = SetupContext {
+            instance_count: Some(2),
+            ..SetupContext::default()
+        };
+        let build = |m: &MeshBasicNodeMaterial| NodeBuilder::new().build(&setup(m, &ctx, None));
+        assert_eq!(
+            (material.displacement_scale, material.displacement_bias),
+            (1., 0.)
+        );
+        assert!(!build(&material).vertex_wgsl.contains("textureSampleLevel("));
+        let map = Texture::new(4, 4, None);
+        material.displacement_map = Some(map.clone());
+        material.displacement_scale = -2.;
+        material.displacement_bias = 0.25;
+        let shadow = shadow_material(&material);
+        assert_eq!(shadow.displacement_map.as_ref().unwrap().id(), map.id());
+        assert_eq!(
+            (shadow.displacement_scale, shadow.displacement_bias),
+            (-2., 0.25)
+        );
+        for m in [&material, &shadow] {
+            let program = build(m);
+            let vertex = &program.vertex_wgsl;
+            let sample = vertex
+                .find("textureSampleLevel(")
+                .expect("vertex map sample");
+            let transform = vertex
+                .find("[ instanceIndex ]")
+                .expect("instance transform");
+            assert!(sample < transform, "{vertex}");
+            assert!(!program.fragment_wgsl.contains("textureSample("));
+        }
     }
 
     const AO_LIGHTING: &str = "ambientOcclusion = ( ambientOcclusion * AmbientOcclusion );";
@@ -1967,6 +2147,22 @@ mod tests {
     }
 
     #[test]
+    fn builtin_gi_context_adds_irradiance_only_to_opaque_materials() {
+        let ao = ao_context();
+        let gi = AoContext::with_gi(ao.node, crate::nodes::tsl::vec3(0.25, 0.5, 0.75));
+        let ctx = lit(Some(gi));
+        let mut material = standard();
+        let wgsl = fragment(&material, &ctx);
+        assert!(
+            wgsl.contains("0.001") && wgsl.contains("irradiance = ( irradiance +"),
+            "{wgsl}"
+        );
+        assert!(wgsl.contains("vec3<f32>( 0.25, 0.5, 0.75 ) /"), "{wgsl}");
+        material.transparent = true;
+        assert_eq!(fragment(&material, &ctx), fragment(&material, &lit(None)));
+    }
+
+    #[test]
     fn builtin_ao_context_skips_transparent_materials() {
         let mut material = standard();
         material.transparent = true;
@@ -1976,6 +2172,22 @@ mod tests {
         assert!(!wgsl.contains("fragCoord.xy / render."), "{wgsl}");
         // The same program as with no context at all.
         assert_eq!(wgsl, fragment(&material, &lit(None)));
+    }
+
+    #[test]
+    fn custom_ao_node_replaces_the_map_but_still_combines_with_context() {
+        let mut material = standard();
+        material.ao_node = Some(float(0.375));
+        let direct = fragment(&material, &lit(None));
+        assert!(direct.contains("AmbientOcclusion = 0.375;"), "{direct}");
+        let combined = fragment(&material, &lit(Some(ao_context())));
+        assert!(
+            combined.contains("AmbientOcclusion = ( 0.375 *"),
+            "{combined}"
+        );
+        material.ao_map = Some(Texture::new(4, 4, None));
+        assert_eq!(direct, fragment(&material, &lit(None)));
+        assert_eq!(combined, fragment(&material, &lit(Some(ao_context()))));
     }
 
     #[test]

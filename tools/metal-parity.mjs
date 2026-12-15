@@ -1,6 +1,7 @@
 // Compare two freshly rendered Metal frames as well as each against Three's
 // reference. Keep the official e2e result, even if both renderers agree.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,7 +24,8 @@ function renderRust(name, out) {
 	], { cwd: root, env, encoding: 'utf8' });
 	if (run.error) throw run.error;
 	const log = path.join(out, 'rust.log');
-	fs.writeFileSync(log, run.stdout + run.stderr);
+	const output = Buffer.from(run.stdout + run.stderr);
+	fs.writeFileSync(log, output);
 	const fail = reason => { throw new Error(name + ' ' + reason + ' (see ' + log + ')'); };
 	if (!run.stdout.includes('test ' + testName + ' ... ')) fail('the exact e2e test did not run');
 	const current = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
@@ -40,37 +42,106 @@ function renderRust(name, out) {
 		fail('unexpected cargo test result');
 	}
 	const png = path.join(out, 'rust.png');
-	fs.copyFileSync(file, png);
-	return { png, adapter: adapter[1], pixels: Number(result[1]), pass };
+	const frame = fs.readFileSync(file);
+	fs.writeFileSync(png, frame);
+	return { png, frame, log: output, adapter: adapter[1], pixels: Number(result[1]), pass };
 }
 
-function renderThree(name, out) {
-	execFileSync(process.execPath, ['tools/dump-webgpu.mjs', name, '--out', out],
+function renderThree(name, out, html) {
+	const args = ['tools/dump-webgpu.mjs', name, '--out', out];
+	if (html) args.push('--html', html);
+	execFileSync(process.execPath, args,
 		{ cwd: root, env, stdio: 'inherit' });
-	const dump = JSON.parse(fs.readFileSync(path.join(out, 'dump.json'), 'utf8'));
-	if (dump.errors.length || !dump.passes.some(p => p.kind === 'render' && p.cmds.length)) {
+	const log = fs.readFileSync(path.join(out, 'dump.json'));
+	const dump = JSON.parse(log);
+	const draws = cmd => {
+		if (cmd?.op === 'draw') return cmd.vertexCount > 0 && cmd.instanceCount > 0;
+		if (cmd?.op === 'drawIndexed') return cmd.indexCount > 0 && cmd.instanceCount > 0;
+		return cmd?.op === 'drawIndirect' || cmd?.op === 'drawIndexedIndirect';
+	};
+	if (dump.errors.length || !dump.passes.some(p => p.kind === 'render' && p.cmds.at(-1)?.op === 'end' && p.cmds.some(draws))) {
 		throw new Error(name + ' failed to render cleanly (see ' + out + '/dump.json)');
 	}
 	const isMetal = a => a?.vendor === 'apple' && /^metal-/.test(a.architecture) && a.isFallbackAdapter === false;
 	if (!dump.adapters.length || !dump.adapters.every(isMetal)) {
 		throw new Error('Expected Apple Metal hardware in Chrome, got ' + JSON.stringify(dump.adapters));
 	}
-	return { png: path.join(out, 'actual_full.png'), browser: dump.browser, adapter: dump.adapters[0] };
+	const png = path.join(out, 'actual_full.png');
+	return { png, frame: fs.readFileSync(png), log, browser: dump.browser, adapter: dump.adapters[0] };
+}
+
+// The two sorting loops run on wall-clock timers even with a pinned RAF.
+// Keep the normal capture and its verdict. Compare a second run with
+// just the four reschedules removed, so both sides show exactly step one.
+function firstSortStep(name, out) {
+	const dir = path.join(out, 'first-step');
+	const html = path.join(out, 'first-step.html');
+	const page = fs.readFileSync(path.join(three, 'examples', name + '.html'), 'utf8');
+	const timers = /setTimeout\( stepAnimation, (?:100|1000) \);/g;
+	if (page.match(timers)?.length !== 4) throw new Error('Unexpected bitonic timer layout');
+	fs.mkdirSync(dir);
+	fs.writeFileSync(html, page.replace(timers, ''));
+	const frame = renderThree(name, dir, html);
+	const passes = JSON.parse(frame.log).passes;
+	const dispatches = passes.flatMap(p => p.cmds).filter(c => c.op === 'dispatchWorkgroups');
+	if (dispatches.length !== 7) throw new Error('Expected seven bitonic initialization and first-step dispatches');
+	return frame;
+}
+
+// The page leaves a line of HTML text above two WebGPU canvases. Count
+// every full-resolution RGB change in each region, before any downscaling.
+// This diagnostic cannot replace the normal whole-page comparison.
+function centroidRegions(browser, native) {
+	const captions = { pixels: 0, anyRgbDelta: 0 };
+	const panels = { pixels: 0, anyRgbDelta: 0 };
+	for (let y = 0; y < browser.height; ++y) {
+		const region = y < 24 ? captions : panels;
+		for (let x = 0; x < browser.width; ++x) {
+			const i = (y * browser.width + x) * 4;
+			region.pixels++;
+			for (let channel = i; channel < i + 3; ++channel) {
+				if (browser.data[channel] === native.data[channel]) continue;
+				region.anyRgbDelta++;
+				break;
+			}
+		}
+	}
+	return { captions, panels };
 }
 
 async function measure(name, out, Image) {
 	const rust = renderRust(name, out);
 	const js = renderThree(name, out);
-	const read = async (file, w, h) => {
-		const frame = await Image.read(file);
+	const first = name === 'webgpu_compute_sort_bitonic' ? firstSortStep(name, out) : null;
+	// Hash the exact bytes passed to the comparator. A later check can
+	// detect mixed captures even when two swaps have the same pixel count.
+	const sha256 = {};
+	for (const [file, bytes] of [
+		['rust.log', rust.log], ['rust.png', rust.frame],
+		['dump.json', js.log], ['actual_full.png', js.frame],
+	]) {
+		sha256[file] = createHash('sha256').update(bytes).digest('hex');
+	}
+	if (first) {
+		sha256['first-step/actual_full.png'] = createHash('sha256').update(first.frame).digest('hex');
+		sha256['first-step/dump.json'] = createHash('sha256').update(first.log).digest('hex');
+		sha256['first-step.html'] = createHash('sha256').update(fs.readFileSync(path.join(out, 'first-step.html'))).digest('hex');
+	}
+	fs.writeFileSync(path.join(out, 'evidence.json'), JSON.stringify({ name, sha256 }, null, 2) + '\n');
+	const read = async (file, w, h, bytes = file) => {
+		const frame = await Image.read(bytes);
 		if (frame.width !== w || frame.height !== h) {
 			throw new Error(file + ' expected ' + w + 'x' + h + ', got ' + frame.width + 'x' + frame.height);
 		}
 		return frame;
 	};
 	const reference = await read(path.join(three, 'examples/screenshots', name + '.jpg'), 400, 250);
-	const native = (await read(rust.png, 800, 500)).scale(0.5);
-	const browser = (await read(js.png, 800, 500)).scale(0.5);
+	const fullNative = await read(rust.png, 800, 500, rust.frame);
+	const fullBrowser = await read(js.png, 800, 500, js.frame);
+	const regions = name === 'webgpu_centroid_sampling' ? centroidRegions(fullBrowser, fullNative) : undefined;
+	if (regions) console.log('Centroid sampling at 800x500 (diagnostic only)', regions);
+	const native = fullNative.scale(0.5);
+	const browser = fullBrowser.scale(0.5);
 	// Three's own Image.compare, exactly as in src/testing/compare.mjs.
 	const compare = (a, b, threshold = 0.1) => a.compare(b, b.clone(), threshold);
 	const passes = n => n / (reference.width * reference.height) * 100 < 0.1;
@@ -80,8 +151,14 @@ async function measure(name, out, Image) {
 	}
 	const jsVsReference = compare(reference, browser);
 	const rustVsJs = compare(browser, native);
+	let firstStep;
+	if (first) {
+		const frame = (await read(first.png, 800, 500, first.frame)).scale(0.5);
+		firstStep = { rustVsJs: compare(frame, native), anyRgbDelta: compare(frame, native, 0) };
+		console.log('Bitonic step one (diagnostic only)', firstStep);
+	}
 	return {
-		name, rustAdapter: rust.adapter, jsAdapter: js.adapter, browser: js.browser,
+		name, firstStep, regions, rustAdapter: rust.adapter, jsAdapter: js.adapter, browser: js.browser,
 		rustVsReference, jsVsReference, rustVsJs, anyRgbDelta: compare(browser, native, 0),
 		rustPass: rust.pass, jsPass: passes(jsVsReference), localPass: passes(rustVsJs),
 	};

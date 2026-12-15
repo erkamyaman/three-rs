@@ -97,6 +97,28 @@ pub(crate) fn brdf_blinn_phong(light_direction: NodeRef) -> NodeRef {
     f.mul(0.25).mul(d_blinn_phong(shininess(), dot_nh))
 }
 
+/// The projection applied to a spot light's direct contribution.
+#[derive(Clone, Debug)]
+pub enum SpotProjection {
+    /// `SpotLight.map`. The cone still uses angular attenuation.
+    Map(crate::textures::Texture),
+    /// `IESSpotLight.iesMap`. An angular intensity profile replaces the cone.
+    Ies(crate::textures::Texture),
+    /// `ProjectorLight.colorNode`. Takes projected XYZ and returns RGB.
+    /// The projected rectangle replaces the cone's angular attenuation.
+    Projector(fn(NodeRef) -> NodeRef),
+}
+
+impl std::hash::Hash for SpotProjection {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Map(map) | Self::Ies(map) => map.id().hash(state),
+            Self::Projector(color) => color.hash(state),
+        }
+    }
+}
+
 /// One light's shadow as the material setup sees it: `ShadowNode`'s 2-D
 /// depth texture for a spot or directional light, `PointShadowNode`'s cube
 /// for a point light — each read through the filter
@@ -136,6 +158,14 @@ pub enum ShadowMap {
         map: Box<ShadowMap>,
         shadow: NodeRef,
     },
+    /// Optional light color graph and light-space projection. Both can
+    /// contribute even if the current surface receives no depth shadow.
+    Analytic {
+        map: Option<Box<ShadowMap>>,
+        projection: Option<SpotProjection>,
+        color: Option<NodeRef>,
+        ltc: Option<[crate::textures::Texture; 2]>,
+    },
 }
 
 /// By identity, as a texture contributes its `uuid` to `Node.getCacheKey()`:
@@ -159,6 +189,17 @@ impl std::hash::Hash for ShadowMap {
                 map.hash(state);
                 shadow.key().hash(state);
             }
+            ShadowMap::Analytic {
+                map,
+                projection,
+                color,
+                ltc,
+            } => {
+                map.hash(state);
+                projection.hash(state);
+                color.as_ref().map(|node| node.key()).hash(state);
+                ltc.as_ref().map(|[a, b]| [a.id(), b.id()]).hash(state);
+            }
         }
     }
 }
@@ -174,9 +215,27 @@ pub struct LightDesc {
     /// `UniformSource::Light*` / `Shadow*` variant keys on.
     pub index: usize,
     pub kind: LightKind,
-    /// `light.castShadow && object.receiveShadow && renderer.shadowMap.enabled`
-    /// — the shadow map, read with `textureSampleCompare`.
+    /// Light-space projection, custom color, depth shadow, or a combination.
     pub shadow_map: Option<ShadowMap>,
+}
+
+impl LightDesc {
+    pub(crate) fn with_light_nodes(
+        mut self,
+        projection: Option<&SpotProjection>,
+        color: Option<&NodeRef>,
+        ltc: Option<&[crate::textures::Texture; 2]>,
+    ) -> Self {
+        if projection.is_some() || color.is_some() || ltc.is_some() {
+            self.shadow_map = Some(ShadowMap::Analytic {
+                map: self.shadow_map.map(Box::new),
+                projection: projection.cloned(),
+                color: color.cloned(),
+                ltc: ltc.cloned(),
+            });
+        }
+        self
+    }
 }
 
 /// `ShadowBaseNode.setupShadowPosition()` (a statement, pushed here) followed
@@ -216,10 +275,49 @@ pub(crate) fn shadow_node(
             _ => unreachable!("three-rs: only a planar shadow map carries a colour target"),
         },
         ShadowMap::Node(_) => unreachable!("three-rs: returned above"),
-        ShadowMap::Context { .. } => {
+        ShadowMap::Context { .. } | ShadowMap::Analytic { .. } => {
             unreachable!("three-rs: `setup_light` unwraps the shadow context")
         }
     }
+}
+
+/// `ProjectorLightNode.getSpotAttenuation()`: signed distance to the unit
+/// square in projection space. Points behind the projector receive no light.
+fn projector_attenuation(index: usize, out: &mut Vec<NodeRef>) -> NodeRef {
+    let coord = to_const(
+        None,
+        shadow_matrix(index).mul(vec4_join(vec![position_world(), float(1.)])),
+    );
+    let uv = coord.xyz().div(coord.w());
+    let d = to_const(None, uv.xy().sub(0.5).abs().sub(0.5));
+    let distance = d.max(0.).length().add(d.x().max(d.y()).min(0.));
+    let factor = float(-1.).div(float(1.).sub(light_penumbra_cos(index).acos()).sub(1.));
+    let attenuation = to_var(None, float(0.));
+    out.push(attenuation.clone());
+    out.push(if_then(
+        coord.w().greater_than(0.),
+        vec![attenuation.assign(distance.mul(-2.).mul(factor).saturate())],
+    ));
+    attenuation
+}
+
+/// IESSpotLightNode samples tilt over [0, π] and twist around the light axis.
+/// A half-texel offset centers the end angles on their measured samples.
+fn ies_attenuation(index: usize, map: &crate::textures::Texture, angle_cos: NodeRef) -> NodeRef {
+    use crate::nodes::node::TextureSource;
+    use std::f64::consts::PI;
+    let dimensions = texture_size(TextureSource::Texture2D(map.clone()), int(0)).to(Type::Vec2);
+    let inset = to_const(None, float(0.5).div(dimensions));
+    let coord = to_const(None, light_projection_uv(index, position_world()).sub(0.5));
+    let twist = coord
+        .y()
+        .atan2(coord.x())
+        .remap(-PI, PI, 0., 1.)
+        .add(inset.y());
+    let tilt = angle_cos
+        .acos()
+        .remap(0., PI, inset.x(), float(1.).sub(inset.x()));
+    texture_level(map, vec2_join(vec![tilt, twist]), float(0.)).x()
 }
 
 /// `LightsNode.setupLightsNode()`'s per-light half that every lighting model
@@ -230,6 +328,17 @@ pub(crate) fn shadow_node(
 pub(crate) fn setup_light(
     light: &LightDesc,
     received_shadow_position: Option<&NodeRef>,
+    out: &mut Vec<NodeRef>,
+) -> Option<(NodeRef, NodeRef)> {
+    setup_light_at(light, received_shadow_position, None, out)
+}
+
+/// A volume supplies the ray sample in both world and view space. Surface
+/// materials keep their existing shadow override and geometric position.
+pub(super) fn setup_light_at(
+    light: &LightDesc,
+    received_shadow_position: Option<&NodeRef>,
+    volume: Option<(&NodeRef, &mut Vec<NodeRef>)>,
     out: &mut Vec<NodeRef>,
 ) -> Option<(NodeRef, NodeRef)> {
     let index = light.index;
@@ -258,7 +367,14 @@ pub(crate) fn setup_light(
         // normalWorld, lightProbe )`, the coefficients already scaled by the
         // intensity on the CPU.
         LightKind::Probe => {
-            let value = get_sh_irradiance_at(normal_world(), &light_probe_sh(index));
+            // A grid evaluates nine spatially varying coefficients instead
+            // of the ordinary probe's uniform coefficient array.
+            let value = match &light.shadow_map {
+                Some(ShadowMap::Analytic {
+                    color: Some(node), ..
+                }) => resolve_fn_call(node).mul(light_color_intensity(index)),
+                _ => get_sh_irradiance_at(normal_world(), &light_probe_sh(index)),
+            };
             out.push(irradiance().assign(irradiance().add(value)));
             return None;
         }
@@ -267,13 +383,46 @@ pub(crate) fn setup_light(
 
     // `AnalyticLightNode.setupShadow()`'s `colorNode = colorNode.mul( shadow )`
     // — before the light's own attenuation.
-    let mut color = light_color_intensity(index);
-    if let Some(map) = &light.shadow_map {
+    let (map, projection, color) = match light.shadow_map.as_ref() {
+        Some(ShadowMap::Analytic {
+            map,
+            projection,
+            color,
+            ..
+        }) => (map.as_deref(), projection.as_ref(), color.clone()),
+        map => (map, None, None),
+    };
+    let mut color = color.unwrap_or_else(|| light_color_intensity(index));
+    let view_ray = volume.as_ref().map(|(view, _)| *view);
+    let mut volume_shadow = None;
+    if let Some(map) = map {
         let (map, context) = match map {
             ShadowMap::Context { map, shadow } => (&**map, Some(shadow)),
             map => (map, None),
         };
-        color = color.mul(shadow_node(index, map, received_shadow_position, out));
+        let mut factor = shadow_node(index, map, received_shadow_position, out);
+        if let Some((_, prelude)) = volume {
+            // VolumetricLightingModel.direct multiplies by shadowNode
+            // again after the light's own attenuation.
+            if let (Some(SpotProjection::Map(_)), Some(position)) =
+                (projection, received_shadow_position)
+            {
+                // Three generates the PCF conditional inside the projected
+                // texture branch. Outside the projection the previous tap
+                // survives (initially zero), still mixed by shadow intensity.
+                let sample = to_var(None, float(1.).sub(shadow_intensity(index)));
+                prelude.push(sample.clone());
+                let coord = light_projection_uv(index, position.clone());
+                let inside = coord.mul(2.).sub(1.).abs().less_than(1.).all();
+                out.push(if_then(inside, vec![sample.assign(factor)]));
+                factor = sample;
+            } else {
+                factor = to_var(None, factor);
+                out.push(factor.clone());
+            }
+            volume_shadow = Some(factor.clone());
+        }
+        color = color.mul(factor);
         // `builder.context.getShadow( this, builder )` —
         // `builtinShadowContext`'s `shadowColorNode.mul( shadowNode )`.
         if let Some(shadow) = context {
@@ -281,33 +430,59 @@ pub(crate) fn setup_light(
         }
     }
 
+    let attenuated = |color: NodeRef| match volume_shadow {
+        Some(factor) => color.mul(factor),
+        None => color,
+    };
     Some(match light.kind {
+        // PhysicalLightingModel.directRectArea() handles the integrated
+        // emitter separately. Phong has no rectangular direct term.
+        LightKind::RectArea => return None,
         LightKind::Ambient | LightKind::Hemisphere | LightKind::Probe => {
             unreachable!("three-rs: the irradiance-only lights are summed above")
         }
         LightKind::Point => {
-            let l_vector = light_view_position(index).sub(position_view());
+            let l_vector =
+                light_view_position(index).sub(view_ray.cloned().unwrap_or_else(position_view));
             let attenuation = distance_attenuation(
                 length(l_vector.clone()),
                 light_cutoff_distance(index),
                 light_decay(index),
             );
-            (l_vector.normalize(), color.mul(attenuation))
+            (l_vector.normalize(), attenuated(color.mul(attenuation)))
         }
         LightKind::Spot => {
-            let l_vector = light_view_position(index).sub(position_view());
+            let l_vector =
+                light_view_position(index).sub(view_ray.cloned().unwrap_or_else(position_view));
             let light_direction = l_vector.clone().normalize();
             let angle_cos = light_direction.clone().dot(light_target_direction(index));
-            let spot_attenuation =
-                smoothstep(light_cone_cos(index), light_penumbra_cos(index), angle_cos);
+            let spot_attenuation = match projection {
+                Some(SpotProjection::Projector(_)) => projector_attenuation(index, out),
+                Some(SpotProjection::Ies(map)) => ies_attenuation(index, map, angle_cos),
+                _ => smoothstep(light_cone_cos(index), light_penumbra_cos(index), angle_cos),
+            };
             let attenuation = distance_attenuation(
                 length(l_vector),
                 light_cutoff_distance(index),
                 light_decay(index),
             );
+            let color = color.mul(spot_attenuation).mul(attenuation);
+            let position = view_ray
+                .and(received_shadow_position)
+                .cloned()
+                .unwrap_or_else(position_world);
+            let coord = to_const(None, light_projection_uv(index, position));
+            let projected = match projection {
+                None | Some(SpotProjection::Ies(_)) => {
+                    return Some((light_direction, attenuated(color)))
+                }
+                Some(SpotProjection::Map(map)) => texture_uv(map, coord.xy()).rgb(),
+                Some(SpotProjection::Projector(callback)) => callback(coord.clone()),
+            };
+            let inside = coord.mul(2.).sub(1.).abs().less_than(1.).all();
             (
                 light_direction,
-                color.mul(spot_attenuation).mul(attenuation),
+                attenuated(inside.select(color.mul(projected), color)),
             )
         }
         LightKind::Directional => (light_target_direction(index), color),
@@ -427,7 +602,7 @@ pub(crate) fn ambient_lights(indices: &[usize], out: &mut Vec<NodeRef>) {
 /// (including the shadow factor when it casts one) fed through
 /// `PhongLightingModel.direct()`.
 ///
-/// `specular` is `PhongLightingModel`'s own constructor flag:
+/// A missing strength corresponds to PhongLightingModel's specular flag being false.
 /// `MeshLambertNodeMaterial.setupLightingModel()` returns
 /// `new PhongLightingModel( false )` — "( specular ) -> force lambert" — and
 /// the `if ( this.specular === true )` around the `directSpecular` accumulation
@@ -435,14 +610,23 @@ pub(crate) fn ambient_lights(indices: &[usize], out: &mut Vec<NodeRef>) {
 pub(crate) fn direct_light(
     light: &LightDesc,
     received_shadow_position: Option<&NodeRef>,
-    specular: bool,
+    specular_strength: Option<NodeRef>,
     out: &mut Vec<NodeRef>,
 ) {
     let Some((light_direction, light_color)) = setup_light(light, received_shadow_position, out)
     else {
         return;
     };
+    direct(light_direction, light_color, specular_strength, out);
+}
 
+/// Shared by analytic and clustered point lights.
+pub(crate) fn direct(
+    light_direction: NodeRef,
+    light_color: NodeRef,
+    specular_strength: Option<NodeRef>,
+    out: &mut Vec<NodeRef>,
+) {
     // `irradiance = dotNL * lightColor`, clamped — `getLightingIrradiance`.
     let dot_nl = normal_view().dot(light_direction.clone()).clamp(0.0, 1.0);
     let irr = dot_nl.mul(light_color);
@@ -452,10 +636,8 @@ pub(crate) fn direct_light(
         direct_diffuse()
             .assign(direct_diffuse().add(irr.clone().mul(brdf_lambert(diffuse_color().xyz())))),
     );
-    if specular {
-        out.push(
-            direct_specular()
-                .assign(direct_specular().add(irr.mul(brdf_blinn_phong(light_direction)).mul(1.0))),
-        );
+    if let Some(strength) = specular_strength {
+        let highlight = irr.mul(brdf_blinn_phong(light_direction)).mul(strength);
+        out.push(direct_specular().assign(direct_specular().add(highlight)));
     }
 }

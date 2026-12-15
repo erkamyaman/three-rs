@@ -2,13 +2,15 @@
 //! `PointLight`, `SpotLight`, `DirectionalLight`, `HemisphereLight` and
 //! `LightProbe` add to `Object3D`.
 //!
-//! One struct covers all six because the renderer's light list is uniform —
+//! One struct covers these lights because the renderer's light list is uniform —
 //! `LightsNode.setupLights()` switches on the light's type, which `kind`
 //! records.
 
 use super::{Light, LightShadow};
 use crate::core::{Object3D, ObjectRef};
+use crate::materials::phong::SpotProjection;
 use crate::math::{Color, Matrix4, SphericalHarmonics3, Vector3};
+use crate::nodes::node::NodeRef;
 use crate::objects::Payload;
 
 /// Which `Light` subclass this is. `LightsNode` sorts and sets up lights by
@@ -20,6 +22,8 @@ pub enum LightKind {
     Ambient,
     /// `PointLight`.
     Point,
+    /// `RectAreaLight`.
+    RectArea,
     /// `SpotLight`.
     Spot,
     /// `DirectionalLight`.
@@ -47,6 +51,14 @@ pub struct LightObject {
     pub angle: f64,
     /// `SpotLight.penumbra`.
     pub penumbra: f64,
+    /// A texture projected by a spot light or the color graph of a
+    /// rectangular projector. The default is an ordinary untextured cone.
+    pub projection: Option<SpotProjection>,
+    /// `AnalyticLightNode.colorNode` overrides the color × intensity uniform
+    /// before shadows and distance or angular attenuation.
+    pub color_node: Option<NodeRef>,
+    /// The emitting rectangle and its two LTC lookups, only for area lights.
+    pub area: Option<RectArea>,
     /// `HemisphereLight.groundColor`.
     pub ground_color: Color,
     /// `LightProbe.sh` — the probe's irradiance as order-2 spherical
@@ -76,6 +88,9 @@ impl Clone for LightObject {
             decay: self.decay,
             angle: self.angle,
             penumbra: self.penumbra,
+            projection: self.projection.clone(),
+            color_node: self.color_node.clone(),
+            area: self.area.clone(),
             ground_color: self.ground_color,
             sh: self.sh,
             target: self.target.as_ref().map(|t| t.borrow().clone().into_node()),
@@ -94,6 +109,9 @@ impl LightObject {
             decay: 2.0,
             angle: std::f64::consts::FRAC_PI_3,
             penumbra: 0.0,
+            projection: None,
+            color_node: None,
+            area: None,
             ground_color: Color::new(0.0, 0.0, 0.0),
             sh: SphericalHarmonics3::default(),
             target: None,
@@ -126,7 +144,13 @@ impl LightObject {
 
     /// `cos( light.angle * ( 1 - light.penumbra ) )`.
     pub(crate) fn penumbra_cos(&self) -> f64 {
-        (self.angle * (1.0 - self.penumbra)).cos()
+        let cos = (self.angle * (1.0 - self.penumbra)).cos();
+        if matches!(self.projection, Some(SpotProjection::Projector(_))) {
+            // ProjectorLightNode.update(): keep acos(penumbraCos) nonzero.
+            cos.min(0.99999)
+        } else {
+            cos
+        }
     }
 
     /// The world-space position the lighting uniforms are built from
@@ -192,6 +216,41 @@ impl AmbientLight {
             "AmbientLight",
             LightObject::base(LightKind::Ambient, color, intensity),
         )
+    }
+}
+
+/// A rectangular emitter in the light's local XY plane.
+#[derive(Clone, Debug)]
+pub struct RectArea {
+    /// The full horizontal extent, in scene units.
+    pub width: f64,
+    /// The full vertical extent, in scene units.
+    pub height: f64,
+    /// Linearly transformed cosine tables for inverse transforms and Fresnel weights.
+    pub ltc: [crate::textures::Texture; 2],
+}
+
+/// `RectAreaLight`. The emitting side faces local negative Z.
+pub struct RectAreaLight;
+
+impl RectAreaLight {
+    /// Supply the two shared lookup tables explicitly instead of registering
+    /// renderer-global textures through `RectAreaLightNode.setLTC`.
+    #[allow(clippy::new_ret_no_self)]
+    pub fn new(
+        color: Color,
+        intensity: f64,
+        width: f64,
+        height: f64,
+        ltc: &[crate::textures::Texture; 2],
+    ) -> ObjectRef {
+        let mut light = LightObject::base(LightKind::RectArea, color, intensity);
+        light.area = Some(RectArea {
+            width,
+            height,
+            ltc: ltc.clone(),
+        });
+        into_node("RectAreaLight", light)
     }
 }
 

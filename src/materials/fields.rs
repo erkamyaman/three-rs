@@ -23,7 +23,8 @@
 //! What is not here: fields every kind treats alike — the flow-replacing
 //! nodes (`fragment_node`, `vertex_node`, `output_node`, `position_node`,
 //! `mask_node`, `depth_node`, `mrt_node`, the context and lighting
-//! overrides), `fog`, and the pipeline state (`side`, blending, depth,
+//! overrides), the shared vertex displacement map, scale and bias, `fog`,
+//! and the pipeline state (`side`, blending, depth,
 //! stencil, `wireframe`). A field three's own class for a kind lacks is
 //! neither read nor loud: three ignores it too (`docs/api.md` decision 7).
 
@@ -66,10 +67,10 @@ pub(crate) enum Field {
     EmissiveMap,
     GradientMap,
     AoMap,
+    AoNode,
     AoMapIntensity,
     LightMap,
-    /// Read only with `light_map`, which only an accessor reads.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Read with the light map.
     LightMapIntensity,
     SpecularMap,
     BumpMap,
@@ -100,6 +101,9 @@ pub(crate) enum Field {
     ClearcoatNormalScale,
     Transmission,
     TransmissionMap,
+    Dispersion,
+    Subsurface,
+    RetroreflectivityNode,
     Thickness,
     ThicknessMap,
     AttenuationDistance,
@@ -125,7 +129,7 @@ pub(crate) enum Field {
 impl Field {
     /// Every field, in declaration order: what the test walks.
     #[cfg(test)]
-    pub(crate) const ALL: [Field; 76] = {
+    pub(crate) const ALL: [Field; 80] = {
         use Field::*;
         [
             Color,
@@ -155,6 +159,7 @@ impl Field {
             EmissiveMap,
             GradientMap,
             AoMap,
+            AoNode,
             AoMapIntensity,
             LightMap,
             LightMapIntensity,
@@ -187,6 +192,9 @@ impl Field {
             ClearcoatNormalScale,
             Transmission,
             TransmissionMap,
+            Dispersion,
+            Subsurface,
+            RetroreflectivityNode,
             Thickness,
             ThicknessMap,
             AttenuationDistance,
@@ -238,6 +246,7 @@ impl Field {
             EmissiveMap => "emissiveMap",
             GradientMap => "gradientMap",
             AoMap => "aoMap",
+            AoNode => "aoNode",
             AoMapIntensity => "aoMapIntensity",
             LightMap => "lightMap",
             LightMapIntensity => "lightMapIntensity",
@@ -270,6 +279,9 @@ impl Field {
             ClearcoatNormalScale => "clearcoatNormalScale",
             Transmission => "transmission",
             TransmissionMap => "transmissionMap",
+            Dispersion => "dispersion",
+            Subsurface => "thicknessColorNode",
+            RetroreflectivityNode => "retroreflectivityNode",
             Thickness => "thickness",
             ThicknessMap => "thicknessMap",
             AttenuationDistance => "attenuationDistance",
@@ -292,13 +304,13 @@ impl Field {
 
     /// Whether `material` sets the field. Only an optional field — a map or
     /// a node — can be unset, so only one of those can be [`loud`](KindTable::loud)
-    /// or [accessor-only](ACCESSOR_ONLY); a value field always reads as set.
+    /// or [accessor-only](ACCESSOR_MAPS); a value field always reads as set.
     pub(crate) fn is_set(self, material: &MeshBasicNodeMaterial) -> bool {
         use Field::*;
         let m = material;
         match self {
             EnvMap => m.env_map.is_some(),
-            PmremEnv => m.pmrem_env.is_some(),
+            PmremEnv => m.pmrem_env.is_some() || m.env_node.is_some(),
             ColorNode => m.color_node.is_some(),
             OpacityNode => m.opacity_node.is_some(),
             AlphaTestNode => m.alpha_test_node.is_some(),
@@ -310,6 +322,7 @@ impl Field {
             EmissiveMap => m.emissive_map.is_some(),
             GradientMap => m.gradient_map.is_some(),
             AoMap => m.ao_map.is_some(),
+            AoNode => m.ao_node.is_some(),
             LightMap => m.light_map.is_some(),
             SpecularMap => m.specular_map.is_some(),
             BumpMap => m.bump_map.is_some(),
@@ -322,6 +335,8 @@ impl Field {
             IridescenceThicknessMap => m.iridescence_thickness_map.is_some(),
             ClearcoatNormalMap => m.clearcoat_normal_map.is_some(),
             TransmissionMap => m.transmission_map.is_some(),
+            Subsurface => m.subsurface.is_some(),
+            RetroreflectivityNode => m.retroreflectivity_node.is_some(),
             ThicknessMap => m.thickness_map.is_some(),
             NormalNode => m.normal_node.is_some(),
             ScaleNode => m.scale_node.is_some(),
@@ -365,6 +380,7 @@ impl Field {
             | IridescenceThicknessRange
             | ClearcoatNormalScale
             | Transmission
+            | Dispersion
             | Thickness
             | AttenuationDistance
             | AttenuationColor
@@ -377,16 +393,9 @@ impl Field {
     }
 }
 
-/// The fields no built-in flow applies but an accessor reads: `lightMap`
-/// through [`material_light_map`](crate::nodes::tsl::material_light_map) and
-/// Phong's `specularMap` through
-/// [`material_specular_strength`](crate::nodes::tsl::material_specular_strength),
-/// in a node the application builds. No kind [`reads`](KindTable::reads)
-/// them; they are not [`loud`](KindTable::loud) either, so
-/// [`check_supported`](MeshBasicNodeMaterial::check_supported) passes them,
-/// but [`warn_unsupported`] says once per material that the flow leaves them
-/// out.
-pub(crate) const ACCESSOR_ONLY: [Field; 2] = [Field::LightMap, Field::SpecularMap];
+/// These maps have standalone accessors. When a built-in material kind
+/// omits one from its reads, report that it only affects custom nodes.
+pub(crate) const ACCESSOR_MAPS: [Field; 2] = [Field::LightMap, Field::SpecularMap];
 
 /// Which fragment flow a kind takes when it has no `fragment_node`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -500,7 +509,7 @@ const DIFFUSE: &[Field] = &[
 ];
 /// `setupAmbientOcclusion()`, which every flow runs; only Basic's and the lit
 /// flows' lighting then reads `AmbientOcclusion`.
-const AO: &[Field] = &[AoMap, AoMapIntensity];
+const AO: &[Field] = &[AoMap, AoNode, AoMapIntensity];
 /// `setupNormal()`: the material normal the lit flows shade with.
 const NORMAL: &[Field] = &[
     FlatShading,
@@ -518,7 +527,7 @@ const UNLIT_EMISSIVE: &[Field] = &[EmissiveNode];
 /// and the intensity.
 const LIT_EMISSIVE: &[Field] = &[EmissiveNode, Emissive, EmissiveIntensity, EmissiveMap];
 /// `MeshPhongNodeMaterial.setupVariants()`'s Blinn-Phong properties.
-const PHONG_SPECULAR: &[Field] = &[Specular, Shininess, SpecularNode];
+const PHONG_SPECULAR: &[Field] = &[Specular, Shininess, SpecularNode, SpecularMap];
 /// `MeshStandardNodeMaterial`: metalness, roughness and the PMREM
 /// environment `PhysicalLightingModel` samples.
 const STANDARD: &[Field] = &[
@@ -556,6 +565,9 @@ const PHYSICAL: &[Field] = &[
     AnisotropyMap,
     Transmission,
     TransmissionMap,
+    Dispersion,
+    Subsurface,
+    RetroreflectivityNode,
     Thickness,
     ThicknessMap,
     AttenuationDistance,
@@ -591,7 +603,15 @@ impl MaterialKind {
             },
             MaterialKind::Phong => KindTable {
                 flow: Flow::Phong { specular: true },
-                reads: &[DIFFUSE, AO, NORMAL, LIT_EMISSIVE, BACKDROP, PHONG_SPECULAR],
+                reads: &[
+                    DIFFUSE,
+                    AO,
+                    NORMAL,
+                    LIT_EMISSIVE,
+                    BACKDROP,
+                    PHONG_SPECULAR,
+                    &[LightMap, LightMapIntensity],
+                ],
                 // Phong and Lambert wrap the same environment node in their
                 // own lighting model, which is not ported.
                 loud: &[EnvMap, PmremEnv],
@@ -689,7 +709,7 @@ impl MaterialKind {
 /// stderr when the material's program is built: the kind's
 /// [`unsupported_fields`](MeshBasicNodeMaterial::unsupported_fields), its
 /// [`draw`](KindTable::draw) rules judged against this draw, and the
-/// [`ACCESSOR_ONLY`] maps it sets. One registry for all three.
+/// [`ACCESSOR_MAPS`] maps it sets. One registry for all three.
 pub(crate) fn warn_unsupported(id: usize, material: &MeshBasicNodeMaterial, setup: &SetupContext) {
     thread_local! {
         static WARNED: std::cell::RefCell<std::collections::HashSet<(usize, &'static str)>> =
@@ -731,7 +751,7 @@ pub(crate) fn warn_unsupported(id: usize, material: &MeshBasicNodeMaterial, setu
 #[cfg(test)]
 mod tests {
     use super::Field::{self, *};
-    use super::{MaterialKind, ACCESSOR_ONLY};
+    use super::{MaterialKind, ACCESSOR_MAPS};
     use crate::materials::environment::PmremHandle;
     use crate::materials::{setup, MeshBasicNodeMaterial, SetupContext};
     use crate::math::{Color as Rgb, Vector2};
@@ -856,7 +876,8 @@ mod tests {
             IridescenceIor | IridescenceThicknessRange | IridescenceThicknessMap => {
                 vec![Iridescence]
             }
-            TransmissionMap | Thickness | ThicknessMap | AttenuationDistance | AttenuationColor => {
+            TransmissionMap | Dispersion | Thickness | ThicknessMap | AttenuationDistance
+            | AttenuationColor => {
                 vec![Transmission]
             }
             BackdropAlphaNode => vec![BackdropNode],
@@ -908,6 +929,7 @@ mod tests {
             EmissiveMap => m.emissive_map = t.map(field),
             GradientMap => m.gradient_map = t.map(field),
             AoMap => m.ao_map = t.map(field),
+            AoNode => m.ao_node = t.node(field).map(|n| n.x()),
             AoMapIntensity => m.ao_map_intensity = 0.5,
             LightMap => m.light_map = t.map(field),
             LightMapIntensity => m.light_map_intensity = 0.5,
@@ -940,6 +962,13 @@ mod tests {
             ClearcoatNormalScale => m.clearcoat_normal_scale = Vector2::new(2.0, 2.0),
             Transmission => m.transmission = 1.0,
             TransmissionMap => m.transmission_map = t.map(field),
+            Dispersion => m.dispersion = 1.0,
+            RetroreflectivityNode => m.retroreflectivity_node = t.node(field).map(|n| n.x()),
+            Subsurface => {
+                m.subsurface = t
+                    .node(field)
+                    .map(|n| crate::materials::SubsurfaceScattering::new(n.xyz()))
+            }
             Thickness => m.thickness = 1.0,
             ThicknessMap => m.thickness_map = t.map(field),
             AttenuationDistance => m.attenuation_distance = 2.0,
@@ -1005,6 +1034,7 @@ mod tests {
             ]),
             ClearcoatNormalScale => Probe::Uniform(&[U::MaterialClearcoatNormalScale]),
             Transmission => Probe::Uniform(&[U::MaterialTransmission]),
+            Dispersion => Probe::Uniform(&[U::MaterialDispersion]),
             Thickness => Probe::Uniform(&[U::MaterialThickness]),
             AttenuationDistance => Probe::Uniform(&[U::MaterialAttenuationDistance]),
             AttenuationColor => Probe::Uniform(&[U::MaterialAttenuationColor]),
@@ -1131,7 +1161,7 @@ mod tests {
     }
 
     /// A loud field is one the kind does not read and that a material can
-    /// leave unset; an accessor-only map is read by no kind.
+    /// leave unset. Phong also consumes both standalone map accessors.
     #[test]
     fn loud_fields_are_optional_and_unread() {
         let t = Markers::new();
@@ -1144,8 +1174,8 @@ mod tests {
                 set(&mut material, field, &t);
                 assert!(field.is_set(&material), "{kind:?}: {field:?}");
             }
-            for field in ACCESSOR_ONLY {
-                assert!(!table.reads(field), "{kind:?} reads {field:?}");
+            for field in ACCESSOR_MAPS {
+                assert_eq!(table.reads(field), kind == MaterialKind::Phong, "{field:?}");
             }
         }
         assert!(Field::ALL.windows(2).all(|pair| pair[0] < pair[1]));
@@ -1169,11 +1199,11 @@ mod tests {
                 _ => &["envMap", "envMap (PMREM)"],
             };
             assert_eq!(material.unsupported_fields(), expected, "{kind:?}");
-            assert_eq!(
-                material.accessor_only_fields(),
-                ["lightMap", "specularMap"],
-                "{kind:?}"
-            );
+            let accessors: &[&str] = match kind {
+                MaterialKind::Phong => &[],
+                _ => &["lightMap", "specularMap"],
+            };
+            assert_eq!(material.accessor_only_fields(), accessors, "{kind:?}");
         }
     }
 

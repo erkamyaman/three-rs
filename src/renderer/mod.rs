@@ -56,7 +56,7 @@ use crate::lights::{
 };
 use crate::materials::phong::{LightDesc, ShadowMap};
 use crate::materials::{self, MeshBasicNodeMaterial, MrtContext, SetupContext, Side, ToneMapping};
-use crate::math::{Color, Matrix4, Vector2, Vector4};
+use crate::math::{Color, Matrix4, Vector2, Vector3, Vector4};
 use crate::nodes::builder::VertexBufferSource;
 use crate::nodes::node::{BufferSource, TextureSource};
 use crate::nodes::tsl::FogNode;
@@ -381,7 +381,7 @@ struct Renderable {
     /// as the reflector left it when the item came up in the render list:
     /// (the reflector's default texture id, the texture to bind instead). See
     /// `nodes::reflector_node` and `docs/nodes.md` §55.
-    texture_overrides: Vec<(usize, Texture)>,
+    texture_overrides: Vec<(usize, TextureSource)>,
     /// `renderObject.group` — the `geometry.groups` entry of a multi-material
     /// mesh's render item, whose `start` / `count` `getDrawParameters()`
     /// intersects with `geometry.drawRange`. `None` for every other draw.
@@ -903,6 +903,7 @@ pub struct Renderer {
     /// scene has `background === null`, so its render target clears to
     /// `(0, 0, 0, 0)` and the untouched texels are transparent.
     clear_color: [f64; 4],
+    clear_depth_value: f32,
 
     /// `CanvasTarget._viewport` — `new Vector4( 0, 0, width, height )` in
     /// *logical* pixels; the pass rectangle is this times the pixel ratio. See
@@ -950,6 +951,12 @@ pub struct Renderer {
     /// carries only the flag, because nothing on the ladder uses a `Lighting`
     /// for anything else.
     pub lighting_enabled: bool,
+    /// Opt into uniform-array batching for unshadowed point lights on
+    /// Standard and Physical materials with the scene's default lights.
+    pub dynamic_point_lights: Option<crate::addons::dynamic_lighting::DynamicPointLights>,
+    /// Forward+ light lists for perspective cameras. When enabled, these
+    /// replace dynamic point-light arrays for supported materials.
+    pub clustered_lighting: Option<crate::addons::clustered_lighting::ClusteredLighting>,
     /// `renderer.contextNode`'s `getShadow` — the `builtinShadowContext` of
     /// the pass being rendered, which `PassNode.updateBefore()` merges into
     /// the renderer's context for the duration of its render. Every scene
@@ -962,7 +969,7 @@ pub struct Renderer {
     /// (`passNode.contextNode = builtinAOContext( ao )`). Every scene draw
     /// built while it is set carries it in its `SetupContext`. `None` outside
     /// such a pass.
-    pub(crate) context_ao: Option<crate::nodes::NodeRef>,
+    pub(crate) context_ao: Option<materials::AoContext>,
     /// `renderer.setRenderObjectFunction()` as `ToonOutlinePassNode` sets it
     /// for the duration of its own render: the outline material every
     /// `MeshToonNodeMaterial` draw is preceded by. `None` is three's default
@@ -1074,7 +1081,7 @@ pub struct Renderer {
     /// The draw being bound's reflector textures; see
     /// [`Renderable::texture_overrides`]. Empty outside `draw()`'s binding
     /// build.
-    texture_overrides: Vec<(usize, Texture)>,
+    texture_overrides: Vec<(usize, TextureSource)>,
     /// `ReflectorNode.js`' module-level `_inReflector`.
     in_reflector: bool,
     /// `new Mesh( geometry )`'s implicit `MeshBasicMaterial`, and the shadow
@@ -1206,6 +1213,9 @@ pub struct Renderer {
     pub tone_mapping: ToneMapping,
     /// `renderer.shadowMap.enabled`.
     pub shadow_map_enabled: bool,
+    /// A shadow atlas render uses the ordinary draw path, but each caster
+    /// supplies its own alpha mask, vertex deformation and cull mode.
+    pub(crate) shadow_caster_override: bool,
     /// `renderer.shadowMap.type` — `PCFShadowMap` by default.
     pub shadow_map_type: ShadowMapType,
     /// `renderer.shadowMap.transmitted` — the receivers of a spot or
@@ -1217,6 +1227,9 @@ pub struct Renderer {
     /// light's index in the render list — `light.shadow.map` in three.js. Filled
     /// by the shadow pass, before any material setup reads it.
     shadow_maps: HashMap<usize, ShadowMap>,
+    /// Only populated during a static probe-grid bake. Index by light id,
+    /// because scene traversal order may differ between cube faces.
+    static_shadows: Option<HashMap<u32, ShadowMap>>,
     /// `light.shadow.map` — the `RenderTarget` each spot/directional shadow
     /// pass draws into, kept across frames because `ShadowNode` allocates it
     /// once.
@@ -1289,6 +1302,13 @@ pub const BACKENDS: wgpu::Backends = wgpu::Backends::METAL;
 #[cfg(target_arch = "wasm32")]
 pub const BACKENDS: wgpu::Backends = wgpu::Backends::BROWSER_WEBGPU;
 
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    static HOST_INSTANCE: std::cell::RefCell<Option<wgpu::Instance>> = const {
+        std::cell::RefCell::new(None)
+    };
+}
+
 #[cfg(target_arch = "wasm32")]
 thread_local! {
     /// The `(Adapter, Device, Queue)` a browser host created asynchronously
@@ -1325,16 +1345,35 @@ pub fn adopt_device(adapter: wgpu::Adapter, device: wgpu::Device, queue: wgpu::Q
 }
 
 impl Renderer {
+    /// Use the window's instance for every `Renderer::new` inside a synchronous
+    /// scene initializer on this thread. Compute kernels and render targets
+    /// created during initialization must stay on the device used for drawing.
+    /// The previous instance is restored on return or unwind.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_default_instance<T>(instance: wgpu::Instance, init: impl FnOnce() -> T) -> T {
+        struct Restore(Option<wgpu::Instance>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                HOST_INSTANCE.set(self.0.take());
+            }
+        }
+        let _restore = Restore(HOST_INSTANCE.replace(Some(instance)));
+        init()
+    }
+
     /// `new WebGPURenderer( parameters )`, plus the `init()` three.js does
     /// lazily: picking an adapter and creating a device, either of which the
     /// machine can refuse.
     ///
-    /// Natively every `Renderer::new` in a process shares one instance and one
+    /// By default native renderers in a process share one instance and one
     /// adapter, picked by the first call (so `THREE_RS_ADAPTER_NAME` is read
     /// once); each renderer still gets its own device. See `shared_adapter`
     /// for why.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(parameters: RendererParameters) -> Result<Self, Error> {
+        if let Some(instance) = HOST_INSTANCE.with(|slot| slot.borrow().clone()) {
+            return Self::with_instance(parameters, instance);
+        }
         let adapter = shared_adapter()?;
         pollster::block_on(Self::with_adapter_async(parameters, adapter))
     }
@@ -1510,6 +1549,7 @@ impl Renderer {
             width: 300.0,
             height: 150.0,
             clear_color: [0.0, 0.0, 0.0, 0.0],
+            clear_depth_value: 1.0,
             // `new CanvasTarget()`: the viewport and the scissor start as the
             // whole canvas, which `setSize()` then keeps in step.
             viewport: Vector4::new(0.0, 0.0, 300.0, 150.0),
@@ -1521,6 +1561,8 @@ impl Renderer {
             opaque: true,
             transparent: true,
             lighting_enabled: true,
+            dynamic_point_lights: None,
+            clustered_lighting: None,
             context_shadow: None,
             context_ao: None,
             toon_outline: None,
@@ -1590,10 +1632,12 @@ impl Renderer {
             random: DeterministicRandom::new(),
             tone_mapping: ToneMapping::None,
             shadow_map_enabled: false,
+            shadow_caster_override: false,
             shadow_map_type: ShadowMapType::default(),
             shadow_map_transmitted: false,
             vsm_passes: HashMap::new(),
             shadow_maps: HashMap::new(),
+            static_shadows: None,
             shadow_targets: HashMap::new(),
             cube_shadow_targets: HashMap::new(),
             float32_filterable,
@@ -1701,17 +1745,10 @@ impl Renderer {
     /// Rebuilds this renderer on `instance`, carrying over everything an
     /// example's `init()` set after `new()`.
     ///
-    /// A host with a window has to hand the renderer an instance that owns a
-    /// display handle, or there is no surface to present to. An example's
-    /// `init()` is the page's code and builds its own instance, so the host
-    /// swaps this one in underneath — and must not lose the
-    /// `RendererParameters` the example chose, the shadow map and tone mapping
-    /// it set, or how far it has already advanced the page's `Math.random`.
-    /// Doing it here rather than in the host means the host needs no table of
-    /// per-example renderer settings.
-    ///
-    /// The scene itself carries over untouched: every buffer, texture and
-    /// pipeline is uploaded lazily on the first render.
+    /// This copies renderer settings onto a new device. Textures and
+    /// buffers already allocated on the old device cannot move with them.
+    /// Use [`Renderer::with_default_instance`] before scene initialization
+    /// when a scene may submit GPU work before its first render.
     ///
     /// Native only — a browser host has no second instance to move to.
     #[cfg(not(target_arch = "wasm32"))]
@@ -1806,6 +1843,22 @@ impl Renderer {
     /// page's `setClearColor( 0x000000, 1.0 )`.
     pub fn set_clear_color(&mut self, color: Color, alpha: f64) {
         self.clear_color = [color.r, color.g, color.b, alpha];
+    }
+
+    /// `renderer.setClearDepth()`. Use 0 with a reversed projection and
+    /// greater-or-equal depth testing. Does not clear the current target.
+    ///
+    /// # Panics
+    ///
+    /// If the depth is outside WebGPU's inclusive range from 0 to 1.
+    pub fn set_clear_depth(&mut self, depth: f32) {
+        assert!((0.0..=1.0).contains(&depth));
+        self.clear_depth_value = depth;
+    }
+
+    /// Value written on a depth clear, initially 1.
+    pub fn clear_depth_value(&self) -> f32 {
+        self.clear_depth_value
     }
 
     /// `renderer.getClearColor()`.
@@ -1911,11 +1964,19 @@ impl Renderer {
     /// updated it, and this one does not. Any other holder is a bug in the
     /// caller, and panics here rather than in a draw.
     pub fn render<'a>(&mut self, scene: &Scene, camera: impl IntoSceneCamera<'a>) {
-        self.render_with_camera(scene, camera.into_scene_camera());
+        self.render_with_camera(scene, camera.into_scene_camera(), true);
+    }
+
+    /// Draw an intermediate viewport without closing the current frame.
+    /// Finish with [`render`](Self::render) or [`render_quad`](Self::render_quad)
+    /// to advance the frame clock on the next draw. This keeps all views in
+    /// sync and ages cached resources once per displayed frame.
+    pub fn render_view<'a>(&mut self, scene: &Scene, camera: impl IntoSceneCamera<'a>) {
+        self.render_with_camera(scene, camera.into_scene_camera(), false);
     }
 
     /// The body of [`render`](Self::render), past the argument.
-    fn render_with_camera(&mut self, scene: &Scene, camera: SceneCamera<'_>) {
+    fn render_with_camera(&mut self, scene: &Scene, camera: SceneCamera<'_>, finish: bool) {
         // `Renderer.render()`: `if ( this.info.autoReset === true )
         // this.info.reset()`. A frame that is several renders turns
         // `auto_reset` off and resets once itself; see [`Info::auto_reset`].
@@ -1960,7 +2021,7 @@ impl Renderer {
                 }
             }
         });
-        self.end_frame(render);
+        self.end_frame((render.0, render.1 && finish));
     }
 
     /// `resolveOccludedAsync()`'s `await mapAsync()` resolving: in a browser
@@ -2136,7 +2197,30 @@ impl Renderer {
         // `AnalyticLightNode` subclass generates, and the shadow map (present
         // only for a light that casts and an object that receives) decides
         // whether a shadow factor multiplies the light colour.
-        let light_descs: Vec<(LightKind, bool)> = render_list
+        let (width, height) = self.drawing_buffer_size();
+        let cluster = self
+            .clustered_lighting
+            .as_mut()
+            .filter(|_| {
+                self.lighting_enabled
+                    && !camera.is_orthographic_camera()
+                    && camera.sub_cameras().is_empty()
+            })
+            .map(|grid| {
+                grid.set_size(width, height);
+                grid.clone()
+            });
+        let batched_points = if let Some(grid) = &cluster {
+            let mask = grid.update(&render_list.lights, camera);
+            self.compute(grid.dispatch())
+                .expect("cluster light culling");
+            Some(mask)
+        } else {
+            self.dynamic_point_lights
+                .as_ref()
+                .map(|batch| batch.update(&render_list.lights, &camera.matrix_world_inverse()))
+        };
+        let light_descs: Vec<_> = render_list
             .lights
             .iter()
             .map(|node| {
@@ -2144,7 +2228,13 @@ impl Renderer {
                 let light = object
                     .light()
                     .expect("three-rs: the light list only holds lights");
-                (light.kind, object.cast_shadow && light.shadow.is_some())
+                (
+                    light.kind,
+                    object.cast_shadow && light.shadow.is_some(),
+                    light.projection.clone(),
+                    light.color_node.clone(),
+                    light.area.as_ref().map(|area| area.ltc.clone()),
+                )
             })
             .collect();
 
@@ -2222,9 +2312,7 @@ impl Renderer {
             if material.transmission > 0.0 {
                 transmits = true;
                 transmits_back |= material.side == Side::Back
-                    || (material.transparent
-                        && material.side == Side::Double
-                        && !material.force_single_pass);
+                    || (material.side == Side::Double && !material.force_single_pass);
             }
         }
         let (width, height) = self.drawing_buffer_size();
@@ -2235,17 +2323,17 @@ impl Renderer {
             texture: self.opaque_frame_texture(true, width, height),
         });
 
-        // `Renderer._renderScene()`'s two gated calls, plus
-        // `_renderObjectDirect()`'s split of a transparent `DoubleSide`
-        // material into a `BackSide` draw (pass id `'backSide'`) and a
-        // `FrontSide` one, per object and in list order. Note this is *not*
-        // `RenderList.transparentDoublePass`, which needs `transmission > 0`
-        // and draws the whole back-side list before the whole front-side one.
+        // Renderer._renderTransparents() draws all transmissive back faces
+        // first. Their front faces share one viewport copy, which must
+        // already include the backs of glass objects later in the list.
+        // Other transparent DoubleSide materials split locally per object.
         let mut draws: Vec<(&RenderItem, Option<Side>)> = Vec::new();
         if self.opaque {
             draws.extend(render_list.opaque.iter().map(|item| (item, None)));
         }
         if self.transparent {
+            let first_transparent = draws.len();
+            let mut transmission_backs = Vec::new();
             for item in &render_list.transparent {
                 let object = item.node.borrow();
                 let material = match &self.outline_selection {
@@ -2259,18 +2347,19 @@ impl Renderer {
                         .or(item.material(&object))
                         .unwrap_or(&self.default_material),
                 };
-                // `material.transparent === true && material.side ===
-                // DoubleSide && material.forceSinglePass === false`.
-                let split = material.transparent
-                    && material.side == Side::Double
-                    && !material.force_single_pass;
-                drop(object);
-                if split {
+                let double = material.side == Side::Double && !material.force_single_pass;
+                if double && material.transmission > 0.0 {
+                    transmission_backs.push((item, Some(Side::Back)));
+                    draws.push((item, Some(Side::Front)));
+                } else if double && material.transparent {
                     draws.push((item, Some(Side::Back)));
                     draws.push((item, Some(Side::Front)));
                 } else {
                     draws.push((item, None));
                 }
+            }
+            if !transmission_backs.is_empty() {
+                draws.splice(first_transparent..first_transparent, transmission_backs);
             }
         }
 
@@ -2290,10 +2379,10 @@ impl Renderer {
         }
 
         // `object.onBeforeRender( ... )`, which `renderObject()` calls once
-        // per item that the render-object function passes on — before the
-        // `DoubleSide` split, so once for both halves. The port records the
-        // whole pass after this, so every item's hook runs before any draw.
-        let hooked = self.hooked_items(&draws);
+        // per item that the render-object function passes on, including the
+        // separate transmission prepass. The port records the whole pass
+        // after this, so every item's hook runs before any draw.
+        let hooked = self.hooked_items(&draws, scene);
         self.call_object_hooks(&hooked, scene, camera, false);
 
         for (item, side) in draws {
@@ -2332,7 +2421,11 @@ impl Renderer {
 
             // `MorphNode.update()`: with `morphTargetsRelative === false` the
             // base keeps the unmorphed position's share of the blend.
-            let morph = crate::nodes::morph::get_entry(&geometry);
+            let mut morph = crate::nodes::morph::get_entry(&geometry);
+            if let (Some(entry), Some(mesh)) = (&mut morph, object.payload.instanced_mesh()) {
+                // Weight rows belong to the object, never the shared geometry cache.
+                entry.instance_weights = mesh.morph_texture();
+            }
             let morph_influences = object.payload.morph_target_influences().to_vec();
             let morph_base = if morph.is_some() && !geometry.morph_targets_relative {
                 1.0 - morph_influences.iter().sum::<f64>()
@@ -2394,9 +2487,10 @@ impl Renderer {
             // wins, and `scene.environmentNode` is the fallback.
             // `getEnvironmentNode( scene )` is `scene.environmentNode` when set
             // and the node made from `scene.environment` otherwise.
-            let scene_environment = match material.pmrem_env {
-                Some(_) => None,
-                None => scene
+            let scene_environment = if material.pmrem_env.is_some() || material.env_node.is_some() {
+                None
+            } else {
+                scene
                     .environment_node
                     .clone()
                     .map(materials::environment::Environment::Node)
@@ -2405,7 +2499,7 @@ impl Renderer {
                             .environment
                             .clone()
                             .map(materials::environment::Environment::Pmrem)
-                    }),
+                    })
             };
 
             // `material.side = BackSide` / `= FrontSide` around each of the
@@ -2421,8 +2515,37 @@ impl Renderer {
                 Some(Side::Front) => VARIANT_FRONT_SIDE,
                 _ => 0,
             };
-            let key = MaterialKey::of(material).variant(side_variant);
+            let mut key = MaterialKey::of(material).variant(side_variant);
             let mut material = material.clone();
+            // One scene override may draw meshes with different displacement
+            // maps. A cached shader holds the actual texture, so distinguish
+            // source bindings even when their sampler settings are identical.
+            if self.shadow_caster_override {
+                let source = item.material(&object).unwrap_or(&self.default_material);
+                material = materials::shadow_material_for(source, self.shadow_map_type);
+                key = MaterialKey::of(source).variant(VARIANT_SHADOW);
+            } else if scene.override_material.is_some() && self.outline_selection.is_none() {
+                let source = item.material(&object).unwrap_or(&self.default_material);
+                if source.displacement_map.is_some() || material.displacement_map.is_some() {
+                    key = key.variant(hash_of(&(
+                        "override displacement",
+                        side_variant,
+                        source.displacement_map.as_ref().map(|map| map.id()),
+                    )));
+                    material.copy_displacement_from(source);
+                }
+                // Renderer.renderObject keeps the source positionNode for
+                // override draws, including the collision pass of GPU snow.
+                // Its storage attributes also belong to the source mesh.
+                if let Some(position) = &source.position_node {
+                    key = key.variant(hash_of(&(
+                        "override position",
+                        key.variant,
+                        MaterialKey::of(source),
+                    )));
+                    material.position_node = Some(position.clone());
+                }
+            }
             if let Some(side) = side {
                 material.side = side;
             }
@@ -2458,6 +2581,24 @@ impl Renderer {
                 None => (material, key),
             };
 
+            let clustered = cluster.as_ref().filter(|_| {
+                material.lights_node.is_none()
+                    && matches!(
+                        material.kind,
+                        materials::MaterialKind::Phong
+                            | materials::MaterialKind::Lambert
+                            | materials::MaterialKind::Standard
+                            | materials::MaterialKind::Physical
+                    )
+            });
+            let dynamic = self.dynamic_point_lights.as_ref().filter(|_| {
+                cluster.is_none()
+                    && material.lights_node.is_none()
+                    && matches!(
+                        material.kind,
+                        materials::MaterialKind::Standard | materials::MaterialKind::Physical
+                    )
+            });
             let renderable = Renderable {
                 object: Some(item.node.clone()),
                 geometry: geometry.clone(),
@@ -2482,10 +2623,7 @@ impl Renderer {
                     // `builder.context.getAO` from the pass's
                     // `builtinAOContext`; `setupAmbientOcclusion()` applies
                     // it (and skips transparent materials).
-                    ambient_occlusion: self
-                        .context_ao
-                        .clone()
-                        .map(|node| materials::AoContext { node }),
+                    ambient_occlusion: self.context_ao.clone(),
                     viewport_opaque_mip: item_opaque_frame,
                     // `InstanceNode.setup()` branches on
                     // `instanceMatrix.count * 16 * 4` against
@@ -2498,29 +2636,42 @@ impl Renderer {
                     instance_count: instance_matrix.as_ref().map(|a| a.count()),
                     instanced: instance_matrix.is_some(),
                     instance_color: instance_color.as_ref().map(|a| a.count()),
+                    dynamic_point_lights: dynamic.cloned(),
+                    clustered_lighting: clustered.cloned(),
                     lights: light_descs
                         .iter()
                         .enumerate()
-                        .map(|(index, (kind, casts))| LightDesc {
-                            index,
-                            kind: *kind,
-                            shadow_map: (*casts
-                                && object.receive_shadow
-                                && self.shadow_map_enabled)
-                                .then(|| self.shadow_maps.get(&index).cloned())
-                                .flatten()
-                                // `AnalyticLightNode.setupShadow()`'s
-                                // `builder.context.getShadow( this, builder )`,
-                                // which runs only where the shadow does.
-                                .map(|map| match &context_shadow {
-                                    Some((light, shadow)) if *light == index => {
-                                        ShadowMap::Context {
-                                            map: Box::new(map),
-                                            shadow: shadow.clone(),
+                        .filter(|(i, _)| {
+                            (dynamic.is_none() && clustered.is_none())
+                                || !batched_points.as_ref().unwrap()[*i]
+                        })
+                        .map(|(index, (kind, casts, projection, color, ltc))| {
+                            LightDesc {
+                                index,
+                                kind: *kind,
+                                shadow_map: (*casts
+                                    && object.receive_shadow
+                                    && self.shadow_map_enabled)
+                                    .then(|| self.shadow_maps.get(&index).cloned())
+                                    .flatten()
+                                    // `AnalyticLightNode.setupShadow()`'s
+                                    // `builder.context.getShadow( this, builder )`,
+                                    // which runs only where the shadow does.
+                                    .map(|map| match &context_shadow {
+                                        Some((light, shadow)) if *light == index => {
+                                            ShadowMap::Context {
+                                                map: Box::new(map),
+                                                shadow: shadow.clone(),
+                                            }
                                         }
-                                    }
-                                    _ => map,
-                                }),
+                                        _ => map,
+                                    }),
+                            }
+                            .with_light_nodes(
+                                projection.as_ref(),
+                                color.as_ref(),
+                                ltc.as_ref(),
+                            )
                         })
                         .collect(),
                     morph: morph.clone(),
@@ -2727,21 +2878,28 @@ impl Renderer {
     }
 
     /// The items of this pass whose object has an `on_before_render` or
-    /// `on_after_render`, once each (a split `DoubleSide` item is two draws
-    /// but one `renderObject()` call), with the group the draw uses. Skips
-    /// what the outline pass's render-object function does not draw.
+    /// `on_after_render`, once per `renderObject()`. The transmission prepass
+    /// invokes it separately, while an ordinary DoubleSide split is local
+    /// to a single invocation. Keep the group the draw uses.
     #[inline(never)]
     fn hooked_items(
         &self,
         draws: &[(&RenderItem, Option<Side>)],
+        scene: &Scene,
     ) -> Vec<(ObjectRef, Option<Group>)> {
         let mut hooked = Vec::new();
         for (item, side) in draws {
-            if *side == Some(Side::Front) {
-                continue;
-            }
             let object = item.node.borrow();
             if object.on_before_render.is_none() && object.on_after_render.is_none() {
+                continue;
+            }
+            if *side == Some(Side::Front)
+                && !scene
+                    .override_material
+                    .as_ref()
+                    .or(item.material(&object))
+                    .is_some_and(|material| material.transmission > 0.0)
+            {
                 continue;
             }
             if let Some(selection) = &self.outline_selection {
@@ -2809,6 +2967,15 @@ impl Renderer {
         hook(self, scene, camera, target.as_ref());
     }
 
+    /// Raw depth for a lighting pass sampling a rendered PCF shadow.
+    pub(crate) fn shadow_depth(&self, index: usize) -> Option<wgpu::Texture> {
+        match self.shadow_maps.get(&index)? {
+            ShadowMap::Planar(map) => map.inner().borrow().gpu.clone(),
+            ShadowMap::Cube(map) => map.inner().borrow().gpu.clone(),
+            _ => None,
+        }
+    }
+
     /// `ShadowNode.updateShadow()` for every shadow-casting light in the list:
     /// `resetRendererAndSceneState`, `scene.overrideMaterial`, clear colour
     /// `( 0, 0, 0, 0 )`, `setRenderTarget( shadowMap )`, then
@@ -2854,16 +3021,34 @@ impl Renderer {
                 continue;
             }
 
-            // `PointShadowNode.renderShadow()` — six faces into a cube map.
-            let is_point = {
+            // A probe range captures the same static scene from many angles.
+            // The map is in light space, independent of the probe camera.
+            let (id, is_point) = {
                 let object = node.borrow();
-                object.cast_shadow
-                    && object
+                if !object.cast_shadow {
+                    continue;
+                }
+                (
+                    object.id,
+                    object
                         .light()
-                        .is_some_and(|l| l.kind == LightKind::Point && l.shadow.is_some())
+                        .is_some_and(|l| l.kind == LightKind::Point && l.shadow.is_some()),
+                )
             };
+            if let Some(map) = self
+                .static_shadows
+                .as_ref()
+                .and_then(|cache| cache.get(&id))
+            {
+                self.shadow_maps.insert(index, map.clone());
+                continue;
+            }
+            // `PointShadowNode.renderShadow()` — six faces into a cube map.
             if is_point {
                 self.render_point_shadow(index, node, scene, camera);
+                if let Some(cache) = &mut self.static_shadows {
+                    cache.insert(id, self.shadow_maps[&index].clone());
+                }
                 continue;
             }
 
@@ -2871,41 +3056,43 @@ impl Renderer {
             // and `shadow.updateMatrices( light )` (`ShadowNode.renderShadow()`).
             let prepared = {
                 let mut object = node.borrow_mut();
-                if !object.cast_shadow {
-                    None
-                } else {
-                    let light_position = LightObject::world_position(&object.matrix_world);
-                    let light = object
-                        .light_mut()
-                        .expect("three-rs: the light list only holds lights");
-                    let (kind, angle, distance) = (light.kind, light.angle, light.distance);
-                    let target_position = light.target_world_position();
-                    light.shadow.as_mut().map(|shadow| {
-                        if kind == LightKind::Spot {
-                            shadow.update_spot_projection(angle, distance);
-                        }
-                        shadow.camera.update_projection_matrix();
-                        shadow.update_matrices(light_position, target_position);
-                        (
-                            shadow.map_size,
-                            shadow.camera.projection_matrix(),
-                            shadow.camera.matrix_world_inverse(),
-                            shadow.camera.matrix_world(),
-                            shadow.clone(),
-                        )
-                    })
-                }
+                let light_position = LightObject::world_position(&object.matrix_world);
+                let light = object
+                    .light_mut()
+                    .expect("three-rs: the light list only holds lights");
+                let (kind, angle, distance) = (light.kind, light.angle, light.distance);
+                let target_position = light.target_world_position();
+                light.shadow.as_mut().map(|shadow| {
+                    if kind == LightKind::Spot {
+                        shadow.update_spot_projection(angle, distance);
+                    }
+                    shadow.camera.update_projection_matrix();
+                    shadow.update_matrices(light_position, target_position);
+                    (
+                        shadow.map_size,
+                        shadow.camera.projection_matrix(),
+                        shadow.camera.matrix_world_inverse(),
+                        shadow.camera.matrix_world(),
+                        shadow.clone(),
+                    )
+                })
             };
             let Some((map_size, projection, view, world, shadow)) = prepared else {
                 continue;
             };
             let vsm = shadow_type == ShadowMapType::Vsm;
 
-            // `ShadowNode.setupRenderTarget()`: an `rgba8unorm` colour target
+            // `ShadowNode.setupRenderTarget()`: an LDR or HDR colour target
             // — sampled only with `shadowMap.transmitted`, where it holds each
             // caster's `castShadowNode` — plus the `depth24plus`
             // `ShadowDepthTexture` every `textureSampleCompare` reads.
             let (width, height) = (map_size.x as u32, map_size.y as u32);
+            // A light may switch to HDR without changing its resolution.
+            if self.shadow_targets.get(&index).is_some_and(|target| {
+                target.texture().format() != shadow.map_type.color_gpu_format()
+            }) {
+                self.shadow_targets.remove(&index);
+            }
             let target = self
                 .shadow_targets
                 .entry(index)
@@ -2914,14 +3101,14 @@ impl Renderer {
                         width,
                         height,
                         RenderTargetOptions {
-                            texture_type: TextureType::UnsignedByte,
+                            texture_type: shadow.map_type,
                             samples: 0,
                             depth_buffer: true,
                             min_filter: TextureFilter::Linear,
                             mag_filter: TextureFilter::Linear,
                         },
                     )
-                    .expect("three-rs: the shadow target is an UnsignedByte colour type");
+                    .expect("three-rs: shadow.map_type must be a colour type");
                     let depth = DepthTexture::new();
                     depth.set_filters(TextureFilter::Linear, TextureFilter::Linear);
                     target.set_depth_texture(depth);
@@ -3043,6 +3230,8 @@ impl Renderer {
                         // shadow draw too; the walk left the others out.
                         clipping: item.clipping.clone(),
                         lights: Vec::new(),
+                        dynamic_point_lights: None,
+                        clustered_lighting: None,
                         // The shadow pass does not carry morph targets yet:
                         // nothing in the ladder both morphs and casts a shadow.
                         morph: None,
@@ -3141,6 +3330,9 @@ impl Renderer {
             } else {
                 shadow_map
             };
+            if let Some(cache) = &mut self.static_shadows {
+                cache.insert(id, shadow_map.clone());
+            }
             self.shadow_maps.insert(index, shadow_map);
         }
     }
@@ -3274,6 +3466,15 @@ impl Renderer {
             }
         });
         moments
+    }
+
+    /// Static probe captures render each planar or cube shadow map only
+    /// once per light. The normal frame loop always refreshes its shadow map.
+    pub(crate) fn with_static_shadows<T>(&mut self, bake: impl FnOnce(&mut Self) -> T) -> T {
+        let previous = self.static_shadows.replace(HashMap::new());
+        let result = bake(self);
+        self.static_shadows = previous;
+        result
     }
 
     /// `PointShadowNode.renderShadow()` + `PointLightShadow.updateMatrices()`:
@@ -3460,6 +3661,8 @@ impl Renderer {
                         // shadow draw too; the walk left the others out.
                         clipping: item.clipping.clone(),
                         lights: Vec::new(),
+                        dynamic_point_lights: None,
+                        clustered_lighting: None,
                         morph: None,
                         skin: None,
                         batch: None,
@@ -3936,6 +4139,8 @@ impl Renderer {
                 material_metalness: item.material.metalness,
                 material_roughness: item.material.roughness,
                 material_bump_scale: item.material.bump_scale,
+                material_displacement_scale: item.material.displacement_scale,
+                material_displacement_bias: item.material.displacement_bias,
                 material_ior: item.material.ior,
                 material_specular_intensity: item.material.specular_intensity,
                 material_specular_color: item.material.specular_color,
@@ -3953,6 +4158,7 @@ impl Renderer {
                 material_clearcoat_roughness: item.material.clearcoat_roughness,
                 material_clearcoat_normal_scale: item.material.clearcoat_normal_scale,
                 material_transmission: item.material.transmission,
+                material_dispersion: item.material.dispersion,
                 material_thickness: item.material.thickness,
                 material_attenuation_distance: item.material.attenuation_distance,
                 material_attenuation_color: item.material.attenuation_color,
@@ -4267,9 +4473,8 @@ impl Renderer {
                 wgpu::RenderPassDepthStencilAttachment {
                     view,
                     depth_ops: Some(wgpu::Operations {
-                        // `Renderer._clearDepth` is 1.
                         load: if clear.depth {
-                            wgpu::LoadOp::Clear(1.0)
+                            wgpu::LoadOp::Clear(self.clear_depth_value)
                         } else {
                             wgpu::LoadOp::Load
                         },
@@ -4487,6 +4692,9 @@ impl Renderer {
     /// `onInit` is run when the outer kernel's pipeline is created, i.e. once
     /// for the life of the renderer, matching three's
     /// `computeNode.onInitFunction = null` after the first call.
+    ///
+    /// Returns [`Error::ComputeDispatch`] if the scalar count, the padded grid
+    /// or its flattened indices cannot be represented safely.
     pub fn compute(&mut self, flow: &ComputeFlow) -> Result<(), Error> {
         self.compute_dispatch(flow, None)
     }
@@ -4562,6 +4770,20 @@ impl Renderer {
         flow: &ComputeFlow,
         indirect: Option<&crate::core::IndirectStorageBufferAttribute>,
     ) -> Result<(), Error> {
+        let invalid_dispatch = || Error::ComputeDispatch {
+            count: flow.count,
+            workgroup_size: flow.workgroup_size,
+        };
+        if u32::try_from(flow.count).is_err()
+            || flow.workgroup_size.contains(&0)
+            || flow
+                .workgroup_size
+                .into_iter()
+                .try_fold(1u32, u32::checked_mul)
+                .is_none()
+        {
+            return Err(invalid_dispatch());
+        }
         let key = compute_flow_key(flow);
         let program = match self.compute_programs.get(&key) {
             Some(entry) if entry.is_for(flow) => entry.program.clone(),
@@ -4571,13 +4793,19 @@ impl Renderer {
                 // and never renders, which never reaches `sweep_caches()`.
                 self.compute_programs.retain(|_, entry| entry.is_live());
                 self.info.build.programs_compiled += 1;
-                let program = Rc::new(NodeBuilder::new().build_compute(flow));
+                let limit = self.device.limits().max_compute_workgroups_per_dimension;
+                let program = Rc::new(NodeBuilder::new().build_compute_for_limit(flow, limit));
                 self.compute_programs
                     .insert(key, ComputeEntry::new(flow, program.clone()));
                 program
             }
         };
 
+        // An indirect dispatch supplies its own dimensions. It can reuse
+        // this shader even if the equivalent direct grid is too large.
+        if indirect.is_none() && !program.direct_dispatch_valid {
+            return Err(invalid_dispatch());
+        }
         if self.subgroups_unsupported(program.subgroups) {
             return Ok(());
         }
@@ -4611,10 +4839,11 @@ impl Renderer {
             }
         }
 
-        // `time` is the render group's one uniform a kernel can read; it is
-        // the `NodeFrame`'s, which the last `render()` advanced.
+        // Share the frame clock with the render. In particular, a compute
+        // pass following a collision render needs the same elapsed delta.
         let uniforms = UniformContext {
             time: self.node_frame.time,
+            delta_time: self.node_frame.delta_time,
             ..Default::default()
         };
         let bind_groups = self.compute_bind_groups(program.cache_key, &program, &uniforms);
@@ -4676,28 +4905,30 @@ impl Renderer {
                             wgpu::BufferUsages::UNIFORM,
                         ))
                     }
-                    BindingDesc::Buffer {
-                        source: BufferSource::SkeletonBoneMatrices(skeleton),
-                        count,
-                        ..
-                    } => Resource::Buffer(self.skeleton_bone_buffer(
-                        SlotKey {
-                            owner: SlotOwner::Compute(program_key),
-                            group: group_index as u32,
-                            binding: resources.len() as u32,
-                        },
-                        skeleton,
-                        *count,
-                    )),
+                    // A compute kernel can mix uniform arrays (including
+                    // arrays refreshed on each dispatch) and storage buffers.
+                    // Resolve the same binding types as a draw, without mesh
+                    // instance matrices or colours.
                     BindingDesc::Buffer {
                         id,
                         count,
                         element_ty,
                         source,
                         ..
-                    } => {
-                        Resource::Buffer(self.storage_buffer_for(*id, source, *count, *element_ty))
-                    }
+                    } => Resource::Buffer(self.node_buffer(
+                        SlotKey {
+                            owner: SlotOwner::Compute(program_key),
+                            group: group_index as u32,
+                            binding: resources.len() as u32,
+                        },
+                        *id,
+                        source,
+                        *count,
+                        *element_ty,
+                        &None,
+                        &None,
+                        uniforms,
+                    )),
                     BindingDesc::Texture { source, kind, .. } => {
                         Resource::View(self.texture_view(source, *kind))
                     }
@@ -4710,6 +4941,28 @@ impl Renderer {
             out.push(self.bind_group(LayoutKey::Compute(program_key), group_index, &resources));
         }
         out
+    }
+
+    /// Upload the next frame of a float storage attribute to the existing
+    /// GPU buffer. Like setting `attribute.needsUpdate`, this preserves all
+    /// views and bindings, including read-only views used by compute kernels.
+    ///
+    /// # Panics
+    ///
+    /// The input must contain exactly one tightly packed `f32`, `vec2`,
+    /// `vec4` or column-major `mat4` per array element.
+    pub fn write_storage_buffer(&mut self, array: &StorageArray, values: &[f32]) {
+        let ty = array.element_ty();
+        assert!(
+            matches!(ty, Type::F32 | Type::Vec2 | Type::Vec4 | Type::Mat4),
+            "three-rs: expected a tightly packed float storage array"
+        );
+        assert_eq!(values.len(), array.count() * ty.components());
+        if !values.is_empty() {
+            let bytes = bytemuck::cast_slice(values);
+            let buffer = self.storage_buffer(array.id().get(), bytes.len() as u64, None);
+            self.queue.write_buffer(&buffer.gpu, 0, bytes);
+        }
     }
 
     /// Read an `instancedArray()` back to the CPU.
@@ -5273,7 +5526,10 @@ impl Renderer {
         // `builder.renderer.currentSamples > 0` (the target's samples) with
         // `material.alphaToCoverage`: `shapeCircle()` reads it at build time,
         // so it keys the build. A material edit bumps the version anyway.
-        let alpha_to_coverage_samples = item.material.alpha_to_coverage && sample_count > 1;
+        // viewportDepthTexture() binds a different WGSL texture type under
+        // MSAA, even for materials without alpha-to-coverage.
+        let viewport_multisampled = sample_count > 1;
+        let alpha_to_coverage_samples = item.material.alpha_to_coverage && viewport_multisampled;
         // The maps' filters and wrap modes: `getMaterialCacheKey()`'s
         // `isWebGPUBackend` clause, read off the textures every draw so a
         // change after the first draw rebuilds (issue #276).
@@ -5282,6 +5538,7 @@ impl Renderer {
             &item.setup,
             &item.fog,
             output_components,
+            viewport_multisampled,
             alpha_to_coverage_samples,
             item.material.texture_sampler_key(),
         ));
@@ -5322,6 +5579,7 @@ impl Renderer {
 
         let _samples = crate::nodes::builder::push_context(|cx| {
             cx.alpha_to_coverage_samples = alpha_to_coverage_samples;
+            cx.viewport_multisampled = viewport_multisampled;
         });
         // `NodeMaterial.setup()` → `NodeBuilder.build()`: the WGSL and the
         // bindings the material declares.
@@ -6013,7 +6271,8 @@ impl Renderer {
                     .gpu
                     .clone()
                     .expect("three-rs: the depth texture has not been rendered into yet");
-                (depth.id(), gpu, None)
+                let dimension = (depth.layers() > 1).then_some(wgpu::TextureViewDimension::D2Array);
+                (depth.id(), gpu, dimension)
             }
             TextureSource::DataArray(data) => {
                 assert_eq!(kind, TextureKind::Float2DArray);
@@ -6094,11 +6353,14 @@ impl Renderer {
     /// [`Renderable::texture_overrides`]).
     fn texture_override(&self, source: &TextureSource) -> Option<TextureSource> {
         match source {
-            TextureSource::Texture2D(texture) if !self.texture_overrides.is_empty() => self
-                .texture_overrides
-                .iter()
-                .find(|(id, _)| *id == texture.id())
-                .map(|(_, value)| TextureSource::Texture2D(value.clone())),
+            TextureSource::Texture2D(_) | TextureSource::Depth(_)
+                if !self.texture_overrides.is_empty() =>
+            {
+                self.texture_overrides
+                    .iter()
+                    .find(|(id, _)| *id == source.id())
+                    .map(|(_, value)| value.clone())
+            }
             _ => None,
         }
     }
@@ -7401,6 +7663,24 @@ impl Renderer {
         &self.node_frame
     }
 
+    /// Start the node clock for an app that drives its own animation loop.
+    /// Three's `Animation.start()` ticks once before the first animation
+    /// callback. Temporal effects use that tick to choose their first sample.
+    /// Call this before rendering to reproduce that timing. Once the clock
+    /// has started this does nothing. It schedules no callbacks or draws.
+    pub fn start_animation_clock(&mut self) {
+        if self.node_frame.frame_id == 0 {
+            self.node_frame.update(crate::utils::now_ms());
+        }
+    }
+
+    /// Open the animation frame before dispatching a time-dependent compute
+    /// kernel. The next render shares this clock tick, and rendering to the
+    /// screen closes it. Repeated calls within an open frame do nothing.
+    pub fn begin_animation_frame(&mut self) {
+        self.node_frame.open(crate::utils::now_ms());
+    }
+
     /// Run the update-before of whatever node renders `texture_id` — a pass,
     /// an `RttNode`, another display node — opening the frame first if no
     /// render has yet. For a node drawn by hand, outside any render, that
@@ -8033,9 +8313,14 @@ impl Renderer {
             ),
             (None, None) => (None, None),
         };
-        let depth = depth_texture
-            .as_ref()
-            .map(|texture| texture.create_view(&Default::default()));
+        let depth = depth_texture.as_ref().map(|texture| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: inner.depth_layer,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        });
 
         PassTarget {
             color,
@@ -8350,7 +8635,7 @@ impl Renderer {
                     size: wgpu::Extent3d {
                         width,
                         height,
-                        depth_or_array_layers: 1,
+                        depth_or_array_layers: depth.layers,
                     },
                     mip_level_count: 1,
                     sample_count,
@@ -8710,6 +8995,22 @@ fn gather_light_state(
     shadow_map_enabled: bool,
 ) -> LightState {
     let world_position = LightObject::world_position(&object.matrix_world);
+    // RectAreaLightNode.update() uses the rotation of view × world only.
+    // Parent scale must not change the area or brightness of the emitter.
+    let mut half_axes = [Vector3::default(); 2];
+    if let Some(area) = object.light().and_then(|light| light.area.as_ref()) {
+        let mut view = Matrix4::identity();
+        view.multiply_matrices(camera_view, &object.matrix_world);
+        let mut rotation = Matrix4::identity();
+        rotation.extract_rotation(&view);
+        half_axes = [
+            Vector3::new(area.width * 0.5, 0., 0.),
+            Vector3::new(0., area.height * 0.5, 0.),
+        ];
+        for axis in &mut half_axes {
+            axis.apply_matrix4(&rotation);
+        }
+    }
     let shadow_rendered = object.cast_shadow && shadow_map_enabled;
     let light = object
         .light_mut()
@@ -8734,6 +9035,7 @@ fn gather_light_state(
     LightState {
         color: light.color_intensity(),
         view_position,
+        half_axes,
         distance: light.distance,
         decay: light.decay,
         world_position,
@@ -8797,6 +9099,29 @@ mod tests {
     use crate::lights::SpotLight;
     use crate::math::Vector3;
     use crate::nodes::{UniformMember, UniformSource};
+
+    #[test]
+    fn rect_area_half_axes_follow_view_rotation_and_ignore_object_scale() {
+        let maps = [Texture::new(64, 64, None), Texture::new(64, 64, None)];
+        let node = crate::RectAreaLight::new(Color::default(), 5., 4., 10., &maps);
+        let mut light = node.borrow_mut();
+        light
+            .matrix_world
+            .make_scale(2., 3., 4.)
+            .set_position(4., 2., 8.);
+        let front = gather_light_state(&mut light, &Matrix4::identity(), false);
+        assert_eq!(
+            front.half_axes,
+            [Vector3::new(2., 0., 0.), Vector3::new(0., 5., 0.)]
+        );
+        let mut view = Matrix4::identity();
+        view.make_rotation_z(std::f64::consts::FRAC_PI_2)
+            .set_position(3., 1., 0.);
+        let turned = gather_light_state(&mut light, &view, false);
+        let [width, height] = turned.half_axes;
+        assert!(width.distance_to(&Vector3::new(0., 2., 0.)) < 1e-9);
+        assert!(height.distance_to(&Vector3::new(-5., 0., 0.)) < 1e-9);
+    }
 
     /// The `ShadowMatrix( 0 )` uniform's bytes for one gathered light.
     fn shadow_matrix_uniform(light: LightState) -> Vec<u8> {

@@ -232,6 +232,8 @@ pub enum UniformSource {
     /// `.attenuationDistance` / `.attenuationColor` — `KHR_materials_transmission`
     /// and `KHR_materials_volume`.
     MaterialTransmission,
+    /// `MeshPhysicalMaterial.dispersion` from `KHR_materials_dispersion`.
+    MaterialDispersion,
     /// `MeshPhysicalMaterial.thickness`.
     MaterialThickness,
     /// `MeshPhysicalMaterial.attenuationDistance`.
@@ -293,6 +295,10 @@ pub enum UniformSource {
     /// The light's position through the camera view matrix — see
     /// [`UniformSource::LightColorIntensity`].
     LightViewPosition(usize),
+    /// `RectAreaLightNode`'s horizontal half extent in camera space.
+    LightHalfWidth(usize),
+    /// `RectAreaLightNode`'s vertical half extent in camera space.
+    LightHalfHeight(usize),
     /// `Morph.js`' `base = uniform( 1 )`, updated per object to
     /// `1 - Σ morphTargetInfluences` (or 1 when the targets are relative).
     MorphBase,
@@ -338,6 +344,10 @@ pub enum UniformSource {
     MaterialRoughness,
     /// `MeshStandardMaterial.bumpScale`.
     MaterialBumpScale,
+    /// `NodeMaterial.setupPosition()`'s per-draw `displacementScale`.
+    MaterialDisplacementScale,
+    /// `NodeMaterial.setupPosition()`'s per-draw `displacementBias`.
+    MaterialDisplacementBias,
     /// `MeshPhysicalMaterial`'s `ior` / `specularIntensity` / `specularColor`,
     /// and `MeshStandardMaterial.normalScale`.
     MaterialIor,
@@ -653,6 +663,8 @@ impl UniformSource {
             | UniformSource::MaterialMetalness
             | UniformSource::MaterialRoughness
             | UniformSource::MaterialBumpScale
+            | UniformSource::MaterialDisplacementScale
+            | UniformSource::MaterialDisplacementBias
             | UniformSource::MaterialIor
             | UniformSource::MaterialSpecularIntensity
             | UniformSource::MaterialSpecularColor
@@ -1164,6 +1176,8 @@ pub enum SampleMode {
     /// `textureSampleCompare( t, t_sampler, uv, depth )` — the depth-compare
     /// read `ShadowFilterNode`'s `depthCompare` lowers to.
     Compare(NodeRef),
+    /// `textureSampleCompare( t, t_sampler, uv, layer, depth )` on a tiled shadow map.
+    CompareLayer(u32, NodeRef),
     /// `textureLoad( t, coord, u32( 0u ) )` — an unclamped texel fetch at an
     /// integer coordinate, what `Batch.js` reads its data textures with. When
     /// the node's type is a scalar the snippet is swizzled (`.x`), which is
@@ -1297,6 +1311,23 @@ pub struct VarDef {
     pub value: NodeRef,
     /// The variable's WGSL type.
     pub ty: Type,
+}
+
+/// Sampling choices used by `webgpu_centroid_sampling`. The variants pair
+/// each interpolation type with a sampling mode valid for that type in WGSL.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Interpolation {
+    /// Use the ordinary varying declaration, including flat integer inputs.
+    #[default]
+    Default,
+    /// Interpolate at a covered point inside the primitive.
+    PerspectiveCentroid,
+    /// Interpolate at each multisample location.
+    PerspectiveSample,
+    /// Use the first vertex of each primitive.
+    FlatFirst,
+    /// Use a vertex selected by the implementation.
+    FlatEither,
 }
 
 /// `VaryingNode` — a value computed in the vertex stage and interpolated.
@@ -1629,6 +1660,9 @@ pub enum Node {
     Let(Rc<VarDef>),
     /// `VaryingNode`.
     Varying(Rc<VaryingDef>),
+    /// `VaryingNode.setInterpolation( type, sampling )`. Keeping the mode on
+    /// this node preserves the public fields of an ordinary `VaryingDef`.
+    InterpolatedVarying(Rc<VaryingDef>, Interpolation),
     /// A `var<private>` with a fixed name that the setup code assigns
     /// explicitly — `PropertyNode` (`DiffuseColor`, `Output`, …).
     Property {
@@ -2037,7 +2071,7 @@ impl NodeRef {
             Node::Var(v) => v.ty,
             Node::VarIntent(v) => v.ty,
             Node::Let(v) => v.ty,
-            Node::Varying(v) => v.ty,
+            Node::Varying(v) | Node::InterpolatedVarying(v, _) => v.ty,
             Node::TextureSize { .. } => Type::UVec2,
             Node::VaryingProperty { ty, .. } => *ty,
             Node::Property { ty, .. } => *ty,
@@ -2205,6 +2239,8 @@ impl std::hash::Hash for UniformSource {
             | UniformSource::LightCutoffDistance(i)
             | UniformSource::LightDecay(i)
             | UniformSource::LightViewPosition(i)
+            | UniformSource::LightHalfWidth(i)
+            | UniformSource::LightHalfHeight(i)
             | UniformSource::LightWorldPosition(i)
             | UniformSource::LightTargetPosition(i)
             | UniformSource::LightGroundColor(i)

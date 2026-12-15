@@ -21,6 +21,11 @@ use crate::animation::property_binding::ParseTrackNameError;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
+    /// ObjectLoader rejected a malformed or unsupported object description.
+    Object {
+        /// The offending field or reference.
+        reason: String,
+    },
     /// A file a loader was pointed at could not be read.
     Io {
         /// The file that could not be read.
@@ -89,6 +94,11 @@ pub enum Error {
         /// The track's name.
         track: String,
     },
+    /// Expected an array of animation clips, each containing a tracks array.
+    InvalidClipArray {
+        /// Position of the invalid clip, or None for a malformed root.
+        index: Option<usize>,
+    },
     /// Bézier settings with missing or non-numeric control coordinates.
     InvalidTangents {
         /// The track's name.
@@ -127,6 +137,13 @@ pub enum Error {
     NoAdoptedDevice,
     /// `adapter.request_device()` failed.
     Device(wgpu::RequestDeviceError),
+    /// A direct dispatch would exceed the device grid or wrap the shader index.
+    ComputeDispatch {
+        /// Requested invocation count.
+        count: usize,
+        /// Workgroup dimensions in the shader.
+        workgroup_size: [u32; 3],
+    },
     /// Reading pixels back off the GPU failed; `reason` is what wgpu said.
     Readback {
         /// What wgpu said.
@@ -218,6 +235,7 @@ pub enum GltfError {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Object { reason } => write!(f, "ObjectLoader: {reason}"),
             Self::Io { path, source } => write!(f, "cannot read {}: {source}", path.display()),
             Self::Json {
                 path: Some(path),
@@ -240,6 +258,12 @@ impl fmt::Display for Error {
             Self::NoKeyframes { track } => {
                 write!(f, "no keyframes in track named {track}")
             }
+            Self::InvalidClipArray { index: None } => {
+                write!(f, "expected an array of animation clips")
+            }
+            Self::InvalidClipArray { index: Some(i) } => {
+                write!(f, "expected tracks array in animation clip {i}")
+            }
             Self::InvalidTangents { track } => {
                 write!(f, "invalid Bézier tangents in track {track}")
             }
@@ -261,6 +285,8 @@ impl fmt::Display for Error {
             ),
             Self::Device(source) => write!(f, "cannot create the device: {source}"),
             Self::Readback { reason } => write!(f, "cannot read pixels back: {reason}"),
+            Self::ComputeDispatch { count, workgroup_size } => write!(f,
+                "cannot dispatch {count} invocations with workgroup size {workgroup_size:?} within the device and u32 index limits"),
             Self::Unsupported { field, kind } => {
                 write!(
                     f,

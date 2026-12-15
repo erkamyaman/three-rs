@@ -410,14 +410,15 @@ fn layout_entry(binding: u32, desc: &BindingDesc) -> wgpu::BindGroupLayoutEntry 
                     TextureKind::Depth2D
                     | TextureKind::DepthMultisampled2D
                     | TextureKind::DepthCompare2D
+                    | TextureKind::DepthCompare2DArray
                     | TextureKind::DepthCube => wgpu::TextureSampleType::Depth,
                     _ => wgpu::TextureSampleType::Float { filterable: true },
                 },
                 view_dimension: match kind {
                     TextureKind::Cube | TextureKind::DepthCube => wgpu::TextureViewDimension::Cube,
-                    TextureKind::Float2DArray | TextureKind::Sampled2DArray => {
-                        wgpu::TextureViewDimension::D2Array
-                    }
+                    TextureKind::Float2DArray
+                    | TextureKind::Sampled2DArray
+                    | TextureKind::DepthCompare2DArray => wgpu::TextureViewDimension::D2Array,
                     TextureKind::Float3D => wgpu::TextureViewDimension::D3,
                     _ => wgpu::TextureViewDimension::D2,
                 },
@@ -432,9 +433,9 @@ fn layout_entry(binding: u32, desc: &BindingDesc) -> wgpu::BindGroupLayoutEntry 
             visibility: visibility.stages(),
             ty: wgpu::BindingType::Sampler(match kind {
                 TextureKind::Depth2D => wgpu::SamplerBindingType::NonFiltering,
-                TextureKind::DepthCompare2D | TextureKind::DepthCube => {
-                    wgpu::SamplerBindingType::Comparison
-                }
+                TextureKind::DepthCompare2D
+                | TextureKind::DepthCompare2DArray
+                | TextureKind::DepthCube => wgpu::SamplerBindingType::Comparison,
                 _ => wgpu::SamplerBindingType::Filtering,
             }),
             count: None,
@@ -456,6 +457,8 @@ pub struct LightState {
     pub color: Color,
     /// The light's world position through the camera's view matrix.
     pub view_position: Vector3,
+    /// The half axes of a rectangular emitter, in view space.
+    pub half_axes: [Vector3; 2],
     /// `light.distance` — the shader's `cutoffDistance`.
     pub distance: f64,
     /// `light.decay`.
@@ -500,6 +503,7 @@ impl Default for LightState {
         Self {
             color: Color::new(0.0, 0.0, 0.0),
             view_position: Vector3::new(0.0, 0.0, 0.0),
+            half_axes: [Vector3::default(); 2],
             distance: 0.0,
             decay: 2.0,
             world_position: Vector3::new(0.0, 0.0, 0.0),
@@ -561,6 +565,8 @@ pub struct UniformContext<'a> {
     pub material_metalness: f64,
     pub material_roughness: f64,
     pub material_bump_scale: f64,
+    pub material_displacement_scale: f64,
+    pub material_displacement_bias: f64,
     /// `MeshPhysicalMaterial.ior` / `.specularIntensity` / `.specularColor`,
     /// and `MeshStandardMaterial.normalScale`.
     pub material_ior: f64,
@@ -589,6 +595,7 @@ pub struct UniformContext<'a> {
     /// `MeshPhysicalMaterial.transmission` / `.thickness` /
     /// `.attenuationDistance` / `.attenuationColor`.
     pub material_transmission: f64,
+    pub material_dispersion: f64,
     pub material_thickness: f64,
     pub material_attenuation_distance: f64,
     pub material_attenuation_color: Color,
@@ -698,6 +705,8 @@ impl Default for UniformContext<'_> {
             material_metalness: 0.0,
             material_roughness: 1.0,
             material_bump_scale: 1.0,
+            material_displacement_scale: 1.0,
+            material_displacement_bias: 0.0,
             // `MeshPhysicalMaterial`'s defaults.
             material_ior: 1.5,
             material_specular_intensity: 1.0,
@@ -715,6 +724,7 @@ impl Default for UniformContext<'_> {
             material_clearcoat: 0.0,
             material_clearcoat_roughness: 0.0,
             material_transmission: 0.0,
+            material_dispersion: 0.0,
             material_thickness: 0.0,
             material_attenuation_distance: f64::INFINITY,
             material_attenuation_color: Color::new(1.0, 1.0, 1.0),
@@ -835,6 +845,19 @@ impl UniformContext<'_> {
         let mut data = vec![0u8; size as usize];
 
         for member in members {
+            let offset = member.offset as usize;
+            // A multi-row dispatch can exceed the exact integer range of
+            // f32. Write baked u32 uniforms (including the tail guard)
+            // directly from their original f64 values.
+            if let UniformSource::Value(values) = &member.source {
+                if member.ty.component_type() == Type::U32 {
+                    for (slot, &v) in values.iter().enumerate() {
+                        let start = offset + slot * 4;
+                        data[start..start + 4].copy_from_slice(&(v as u32).to_ne_bytes());
+                    }
+                    continue;
+                }
+            }
             let values: Vec<f32> = match &member.source {
                 UniformSource::CameraProjectionMatrix => {
                     self.camera_projection.to_f32_array().to_vec()
@@ -916,6 +939,12 @@ impl UniformContext<'_> {
                 UniformSource::MaterialMetalness => vec![self.material_metalness as f32],
                 UniformSource::MaterialRoughness => vec![self.material_roughness as f32],
                 UniformSource::MaterialBumpScale => vec![self.material_bump_scale as f32],
+                UniformSource::MaterialDisplacementScale => {
+                    vec![self.material_displacement_scale as f32]
+                }
+                UniformSource::MaterialDisplacementBias => {
+                    vec![self.material_displacement_bias as f32]
+                }
                 UniformSource::MaterialIor => vec![self.material_ior as f32],
                 UniformSource::MaterialSpecularIntensity => {
                     vec![self.material_specular_intensity as f32]
@@ -966,6 +995,7 @@ impl UniformContext<'_> {
                     self.material_clearcoat_normal_scale.y as f32,
                 ],
                 UniformSource::MaterialTransmission => vec![self.material_transmission as f32],
+                UniformSource::MaterialDispersion => vec![self.material_dispersion as f32],
                 UniformSource::MaterialThickness => vec![self.material_thickness as f32],
                 // `attenuationDistance` defaults to `Infinity`, which reaches
                 // the shader as an `f32` infinity and makes `volumeAttenuation`
@@ -1025,6 +1055,11 @@ impl UniformContext<'_> {
                 UniformSource::LightDecay(i) => vec![self.lights[*i].decay as f32],
                 UniformSource::LightViewPosition(i) => {
                     let p = self.lights[*i].view_position;
+                    vec![p.x as f32, p.y as f32, p.z as f32]
+                }
+                UniformSource::LightHalfWidth(i) | UniformSource::LightHalfHeight(i) => {
+                    let axis = usize::from(matches!(&member.source, UniformSource::LightHalfHeight(_)));
+                    let p = self.lights[*i].half_axes[axis];
                     vec![p.x as f32, p.y as f32, p.z as f32]
                 }
                 // `Morph.js`' `OnObjectUpdate`: `base.value = 1 - Σ influences`
@@ -1105,14 +1140,6 @@ impl UniformContext<'_> {
                     .collect(),
             };
 
-            let offset = member.offset as usize;
-            // The two members whose bits are not an f32's: `ComputeNode`'s
-            // element count, `uniform( count, 'uint' )`, and PMREM's
-            // `uniform( INTEGRATION_SIZE, 'int' )` loop bound. They ride
-            // `UniformSource::Value` like every other baked value, so the type
-            // is what says how to write them. Exact for magnitudes below 2^24,
-            // which is every count a `dispatchWorkgroups` limit of 65535 groups
-            // of 64 can reach anyway.
             if member.ty.component_type() == Type::U32 {
                 let raw: Vec<u32> = values.iter().map(|&v| v as u32).collect();
                 data[offset..offset + raw.len() * 4].copy_from_slice(bytemuck::cast_slice(&raw));

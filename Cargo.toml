@@ -5,6 +5,8 @@ members = [".", "sdf-text", "addons/controls", "web"]
 # A caller-owned Device must come from the same wgpu as the renderer.
 [workspace.dependencies]
 wgpu = { version = "31.0.1", default-features = false }
+# The scanned-head volume is distributed as one deflated ZIP entry.
+zip = { version = "2.6", default-features = false, features = ["deflate"] }
 
 [workspace.package]
 edition = "2021"
@@ -49,6 +51,8 @@ exclude = [
 ]
 
 [dependencies]
+# FBX binary array compression.
+flate2 = "1"
 # The backend is not in this table: the grader's Vulkan backend has no meaning
 # in a browser and the WebGPU one has none on a desktop, so each is requested
 # from its own target table below. Feature sets are additive across tables, so
@@ -58,6 +62,8 @@ wgpu = { workspace = true, features = ["std", "wgsl"] }
 bytemuck = { version = "1", features = ["derive"] }
 png = "0.18"
 serde_json = "1"
+# LoadingManager runs String.normalize("NFC") before the URL modifier.
+unicode-normalization = "0.1.26"
 zune-jpeg = { version = "0.5.15", default-features = false, features = ["std"] }
 # `KHR_draco_mesh_compression` (issue #139). three.js ships libdraco only as
 # an Emscripten build, so the bitstream is taken from this pure-Rust port of
@@ -93,6 +99,9 @@ meshopt-rs = { version = "0.1.2", features = ["experimental"] }
 # Chromium's own libwebp decode of every WebP image in the three.js examples,
 # byte for byte: lossy, lossy with alpha and lossless.
 image-webp = "0.2.4"
+zip.workspace = true
+exr = { version = "1.74.2", default-features = false }
+
 
 # Everything that only makes sense on a desktop.
 #
