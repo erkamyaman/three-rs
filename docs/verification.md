@@ -14,8 +14,10 @@ newer with rustfmt and Clippy, and
 no GPU, npm installation in three.js, subscription or hosted service.
 
 ```sh
-# In a separate rust-anything checkout, build the CLI with cargo build --locked.
-export RUST_ANYTHING=/absolute/path/to/rust-anything/target/debug/rust-anything
+# Use a trusted local checkout. For the M4 experiment below use revision da293894.
+export RUST_ANYTHING_DIR=/absolute/path/to/rust-anything
+(cd "$RUST_ANYTHING_DIR" && cargo build --locked)
+export RUST_ANYTHING="$RUST_ANYTHING_DIR/target/debug/rust-anything"
 export THREE_JS_DIR="$HOME/src/vendor/three.js"
 tools/verify/run.sh
 ```
@@ -63,6 +65,42 @@ The local run had 4,809 distinct function and argument combinations. Of 953
 curve calls, 537 sampled the interior. The math gate additionally compared
 383 fresh and 592 perturbed inputs with seed 187. The comparison was exact.
 These counts describe this run and can change with the CLI's generator.
+
+## Reproduce the curve benchmark
+
+On one Apple M4, Three.js sampled a curve in **107.64 ns**. Calling the
+generated Rust bridge once per curve took **148.26 ns**. Sending 600 curves
+in one custom N-API call took **80.28 ns per curve**, or **1.34×** the JS
+throughput. These are medians of five trials. [See the setup and raw
+trials](https://github.com/erkamyaman/rust-anything/blob/da2938941d623e5f0fda5e2384e9710f583497c4/docs/examples/three-rs/README.md).
+
+The run used three-rs `6b2b965`, three.js `5f610f5`, Node 24.22.3 and Rust
+1.100.0. Use the Rust Anything checkout at `da293894` for the commands above
+and below. After `tools/verify/run.sh` succeeds, copy its `Evidence in` path
+into `VERIFY_DIR`. Only use trusted paths. The benchmark builds and runs
+native code from the evidence directory.
+
+```sh
+export VERIFY_DIR="$PWD/target/verify-XXXXXXXX"  # replace with the printed path
+node tools/verify/curve-bench.mjs --check "$RUST_ANYTHING_DIR" "$VERIFY_DIR"
+node tools/verify/curve-bench.mjs "$RUST_ANYTHING_DIR" "$VERIFY_DIR" > "$VERIFY_DIR/timing.json"
+```
+
+`--check` compares the driver, lockfile, recording and adapters with the
+hashes from the M4 run and reads the three verification reports. It skips
+compilation and timing. A different generator or file formatting can change
+these hashes. The full command repeats the checks and builds the prototype
+in a temporary directory. Inspect `median_ns_per_curve` and
+`relative_speed_vs_js.packed_batch` in the JSON. A ratio above one means
+the packed call beat JavaScript on your machine.
+
+The driver keeps all 600 of the 953 curve calls with `0 ≤ t ≤ 1`, including
+duplicates and endpoints. It checks all four paths against recorded outputs
+with `Object.is` before and after timing. The batch path packs five numbers
+per curve into a fresh `Float64Array`, evaluates the curves serially using
+the isolated math modules and reads every result. Allocation, packing and
+readback count toward the time. This measures one batch size. The renderer
+and the full-library replay are separate experiments.
 
 ## Play a clip
 
