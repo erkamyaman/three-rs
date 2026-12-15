@@ -1438,6 +1438,7 @@ impl Renderer {
                 label: Some("three-rs device"),
                 required_features,
                 required_limits: wgpu::Limits::default(),
+                default_queue: Default::default(),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::MemoryUsage,
                 trace: wgpu::Trace::Off,
@@ -3337,6 +3338,7 @@ impl Renderer {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             depth_texture.inner().borrow_mut().gpu = Some(gpu);
             // The colour attachment of the cube render target. Nothing
@@ -3355,6 +3357,7 @@ impl Renderer {
                 format: wgpu::TextureFormat::Rgba8Unorm,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let entry = (depth_texture, color);
             self.cube_shadow_targets.insert(index, entry.clone());
@@ -6163,6 +6166,7 @@ impl Renderer {
                 format,
                 usage,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             texture.set_gpu(gpu);
         }
@@ -6265,6 +6269,7 @@ impl Renderer {
                 },
                 usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             texture.set_gpu(gpu);
         }
@@ -6323,6 +6328,7 @@ impl Renderer {
             format: wgpu::TextureFormat::Rgba32Float,
             usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         {
@@ -6461,6 +6467,7 @@ impl Renderer {
             format,
             usage,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         if !storage {
@@ -6870,6 +6877,7 @@ impl Renderer {
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         // The row stride comes from the format, not from a hardcoded RGBA8:
@@ -6982,6 +6990,7 @@ impl Renderer {
                     mip_level_count: Some(1),
                     base_array_layer: 0,
                     array_layer_count: None,
+                    swizzle: Default::default(),
                 });
 
                 let destination = texture.create_view(&wgpu::TextureViewDescriptor {
@@ -6994,6 +7003,7 @@ impl Renderer {
                     mip_level_count: Some(1),
                     base_array_layer,
                     array_layer_count: Some(1),
+                    swizzle: Default::default(),
                 });
 
                 let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -7832,6 +7842,7 @@ impl Renderer {
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         // `new FramebufferTexture()`, whose `magFilter` is `NearestFilter`,
@@ -8149,6 +8160,7 @@ impl Renderer {
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let msaa = (sample_count > 1).then(|| {
@@ -8165,6 +8177,7 @@ impl Renderer {
                 format: CANVAS_FORMAT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             })
         });
 
@@ -8203,6 +8216,7 @@ impl Renderer {
             // `COPY_SRC` for `viewportDepthTexture()`'s copy.
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         })
     }
 
@@ -8238,6 +8252,7 @@ impl Renderer {
                             wgpu::TextureUsages::empty()
                         },
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 }));
         }
 
@@ -8267,6 +8282,7 @@ impl Renderer {
                         | wgpu::TextureUsages::TEXTURE_BINDING
                         | wgpu::TextureUsages::COPY_SRC,
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 }));
                 let _ = name;
             }
@@ -8286,6 +8302,7 @@ impl Renderer {
                 format,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             }));
         }
 
@@ -8311,6 +8328,7 @@ impl Renderer {
                         format: texture.format(),
                         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                         view_formats: &[],
+                        texture_binding_view_dimension: None,
                     })
                 })
                 .collect();
@@ -8347,6 +8365,7 @@ impl Renderer {
                             wgpu::TextureUsages::empty()
                         },
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 }));
             }
         }

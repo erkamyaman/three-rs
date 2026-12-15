@@ -129,6 +129,7 @@ fn mrt_writes_every_attachment() {
 
     the_material_mrt_beats_the_pass_default(&mut renderer);
     a_pass_with_no_mrt_writes_only_the_first_attachment(&mut renderer);
+    a_partial_mrt_preserves_the_unwritten_attachment(&mut renderer);
     an_attachment_is_created_only_by_asking_for_it(&mut renderer);
 }
 
@@ -163,6 +164,26 @@ fn the_material_mrt_beats_the_pass_default(renderer: &mut Renderer) {
     // `NodeBuilder.format()` puts on an `f32` member of a `vec4` output.
     let bloom = read_attachment(renderer, &bloom_texture);
     assert_eq!(centre(&bloom), [0.75, 0.75, 0.75, 0.75]);
+}
+
+/// A pass can have more bound textures than the shader declares. Preserve
+/// its third clear color without suppressing either of the live outputs.
+fn a_partial_mrt_preserves_the_unwritten_attachment(renderer: &mut Renderer) {
+    let target = pass_target();
+    let bloom = target.add_texture("bloomIntensity");
+    let unused = target.add_texture("unused");
+    let (mut scene, mut camera) = scene_with(Some(mrt(vec![(
+        "bloomIntensity",
+        uniform_value(Type::F32, vec![0.75]),
+    )])));
+    render_into(renderer, &target, Some(pass_mrt()), &mut scene, &mut camera);
+    let (_, _, output) = renderer.read_target_pixels_rgba16f(&target).unwrap();
+    assert_eq!(centre(&output), [0.25, 0.5, 0.75, 1.0]);
+    assert_eq!(centre(&read_attachment(renderer, &bloom)), [0.75; 4]);
+    assert_eq!(
+        centre(&read_attachment(renderer, &unused)),
+        [0., 0., 0., 1.]
+    );
 }
 
 /// The other half of the gate, and the one the whole ladder depends on: with no

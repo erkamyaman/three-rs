@@ -106,6 +106,7 @@ fn filled_2x2(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Texture {
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     let mut texels = Vec::with_capacity(16);
@@ -166,6 +167,7 @@ fn adopted_device_external_texture_and_in_place_update() {
         label: Some("the host's device"),
         required_features: wgpu::Features::empty(),
         required_limits: wgpu::Limits::default(),
+        default_queue: Default::default(),
         experimental_features: wgpu::ExperimentalFeatures::disabled(),
         memory_hints: wgpu::MemoryHints::MemoryUsage,
         trace: wgpu::Trace::Off,
