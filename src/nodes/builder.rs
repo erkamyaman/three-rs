@@ -348,6 +348,8 @@ pub struct NodeProgram {
     pub vertex_wgsl: String,
     /// The generated `@fragment` entry point's WGSL source.
     pub fragment_wgsl: String,
+    /// The contiguous fragment output locations emitted by this material.
+    pub(crate) color_outputs: usize,
     /// Vertex attributes in `@location` order.
     pub attributes: Vec<AttributeSlot>,
     /// Bind groups in `@group` order.
@@ -4148,6 +4150,7 @@ impl NodeBuilder {
         NodeProgram {
             vertex_wgsl,
             fragment_wgsl,
+            color_outputs: flow.mrt.as_ref().map_or(1, Vec::len),
             attributes,
             groups,
             subgroups: self.stages[Stage::Vertex.index()].subgroups

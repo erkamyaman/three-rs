@@ -96,6 +96,7 @@ pub struct PipelineKey {
 pub struct Program {
     vertex_module: wgpu::ShaderModule,
     fragment_module: wgpu::ShaderModule,
+    color_outputs: usize,
     pub layouts: Vec<wgpu::BindGroupLayout>,
     pipeline_layout: wgpu::PipelineLayout,
     /// `WebGPUAttributeUtils.createShaderVertexBuffers()`'s result, shape only:
@@ -191,6 +192,7 @@ impl Program {
         Self {
             vertex_module,
             fragment_module,
+            color_outputs: node.color_outputs,
             layouts,
             pipeline_layout,
             vertex_layouts,
@@ -229,8 +231,9 @@ impl Program {
                     // `undefined` for an opaque `NormalBlending` material, which
                     // is every rung up to 9; see `materials::blending`.
                     blend: extra.map_or(state.blend, |extra| extra.blend),
-                    // `_getColorWriteMask()`, the same on every attachment.
-                    write_mask: if state.color_write {
+                    // Keep the pass layout intact. wgpu 31 disallows writes
+                    // to attachments without a matching fragment output.
+                    write_mask: if state.color_write && (i as usize) < self.color_outputs {
                         wgpu::ColorWrites::ALL
                     } else {
                         wgpu::ColorWrites::empty()
