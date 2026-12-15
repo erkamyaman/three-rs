@@ -139,6 +139,7 @@ impl Renderer {
                     format,
                     usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 });
                 texture.set_size(width, height);
                 texture.set_format(format);
@@ -198,6 +199,7 @@ impl Renderer {
                     format,
                     usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 });
                 // The type follows the source, as three's `updateTexture(
                 // framebufferTexture, { renderTarget } )` does.

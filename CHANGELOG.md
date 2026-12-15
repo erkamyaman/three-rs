@@ -34,6 +34,11 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Changed
 
+- **Breaking for callers using wgpu directly.** The next minor release uses
+  wgpu 31. All native backends, the browser and the controls examples share
+  the workspace requirement. Update applications that exchange GPU resources
+  with the renderer to wgpu 31 as well.
+
 - **One `Renderer::render`, whatever holds the camera** (#356): `render`
   takes `&Scene` and any `IntoSceneCamera` — `&mut camera` as before, or
   `&camera` for the `Rc<RefCell<_>>` a page gave to `pass( scene, camera )`.

@@ -24,7 +24,7 @@ path = "src/main.rs"
 three-rs = { path = ".." }
 # `SurfaceTarget::Canvas` needs wgpu here too, and the version is pinned to the
 # library's so that both halves of the page are the one wgpu.
-wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl"] }
+wgpu = { workspace = true, features = ["std", "wgsl"] }
 serde_json = "1"
 
 # Everything below is the browser, and only builds there. Natively `main.rs` is
@@ -35,7 +35,7 @@ serde_json = "1"
 # canvas element. No framework and no bundler: the page is hand-written HTML
 # and the only build step is wasm-bindgen.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { version = "30.0.1", default-features = false, features = ["webgpu"] }
+wgpu = { workspace = true, features = ["webgpu"] }
 # The JS boundary: `#[wasm_bindgen(start)]`, `spawn_local` to drive the
 # adapter/device/fetch awaits off the page's single thread, and `Closure` for
 # the `requestAnimationFrame` loop and every DOM listener.

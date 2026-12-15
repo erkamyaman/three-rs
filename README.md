@@ -442,7 +442,7 @@ see `CONTRIBUTING.md`.)
 
 Requires a Rust toolchain (1.90 or newer) and a Vulkan driver, or Metal on
 macOS. `wgpu` comes
-from crates.io, pinned to `30.0.1` in `Cargo.toml`; nothing else is unusual.
+from crates.io. All workspace targets share the `31.0.1` requirement in the root manifest.
 
 ### wgpu versions
 
@@ -450,8 +450,10 @@ wgpu types are part of the public API (a caller-owned `Device` and `Queue`,
 external textures), so an application that uses wgpu directly must use the
 same wgpu major version as three-rs, or it builds two copies that cannot
 exchange values. Each three-rs minor release tracks one wgpu major: 0.1, 0.2 and
-0.3 are on wgpu 30. Moving to a new wgpu major is a breaking change, so it
-comes in the next minor release (0.3 to 0.4), never in a patch release.
+0.3 are on wgpu 30. The development branch targets wgpu 31 for the next
+minor release, 0.4. If your application supplies a device, queue or texture,
+update its wgpu dependency at the same time. Users staying on wgpu 30 should
+keep the 0.3 release.
 
 ```sh
 cargo build --release

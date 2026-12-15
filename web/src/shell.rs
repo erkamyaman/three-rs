@@ -641,6 +641,7 @@ async fn run() -> Result<(), String> {
             label: Some("three-rs device"),
             required_features,
             required_limits: wgpu::Limits::default(),
+            default_queue: Default::default(),
             experimental_features: wgpu::ExperimentalFeatures::disabled(),
             memory_hints: wgpu::MemoryHints::MemoryUsage,
             trace: wgpu::Trace::Off,

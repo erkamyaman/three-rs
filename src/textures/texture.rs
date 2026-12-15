@@ -288,7 +288,7 @@ impl Texture {
         );
         let format = gpu.format();
         assert_eq!(
-            format.is_srgb(),
+            format.has_srgb_suffix(),
             color_space == ColorSpace::Srgb,
             "three-rs: {format:?} and {color_space:?} disagree about the transfer function"
         );
