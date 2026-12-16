@@ -63,3 +63,51 @@ sdf-text/sdf_text_glyph
 
 three-rs/e2e                        the pixel ladder, graded on real hardware; lavapipe's numbers against three's screenshots are #18
 sdf-text/d3_treemap_labels          326 of 100000 pixels off d3-three's own render on lavapipe (Mesa 25.3), over its 250 ceiling
+
+# WebGPU scene tests that create a renderer. Run all of them on lavapipe.
+three-rs/renderer_animation_retargeting
+three-rs/renderer_animation_retargeting_readyplayer
+three-rs/renderer_bitonic_demo
+three-rs/renderer_bitonic_sort
+three-rs/renderer_centroid_sampling
+three-rs/renderer_compute_attractors
+three-rs/renderer_compute_birds
+three-rs/renderer_compute_cloth
+three-rs/renderer_compute_rasterizer
+three-rs/renderer_compute_reduce
+three-rs/renderer_compute_uniform_array
+three-rs/renderer_compute_water
+three-rs/renderer_custom_fog
+three-rs/renderer_depth_panels
+three-rs/renderer_dynamic_cubemap
+three-rs/renderer_fog_scattering
+three-rs/renderer_gaussian_splat
+three-rs/renderer_generator_building
+three-rs/renderer_generator_city
+three-rs/renderer_geometry_loft
+three-rs/renderer_hdr_brush
+three-rs/renderer_instancing_morph
+three-rs/renderer_lights_dynamic
+three-rs/renderer_linked_particles
+three-rs/renderer_materials_retroreflection
+three-rs/renderer_materials_sss
+three-rs/renderer_materialx_noise
+three-rs/renderer_postprocessing_ssgi_ballpool
+three-rs/renderer_precipitation
+three-rs/renderer_probe_ranges
+three-rs/renderer_procedural_terrain
+three-rs/renderer_sculpt
+three-rs/renderer_shadow_contact
+three-rs/renderer_shadow_mask
+three-rs/renderer_shadowmap_array
+three-rs/renderer_shadowmap_csm
+three-rs/renderer_shadowmap_progressive
+three-rs/renderer_skinning_instancing
+three-rs/renderer_skinning_instancing_individual
+three-rs/renderer_storage_buffer
+three-rs/renderer_sun_shadow
+three-rs/renderer_texture_gallery
+three-rs/renderer_transmission_order
+three-rs/renderer_tsl_wood
+three-rs/renderer_vxgi
+three-rs/tsl_vfx_tornado
