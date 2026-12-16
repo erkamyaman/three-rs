@@ -5,12 +5,7 @@ three.js's own `examples/` page, in two places:
 
 - **`README.md`**, between `<!-- gallery:start -->` and `<!-- gallery:end -->`:
   a thumbnail grid, four across, near the "Examples graded green" table whose
-  numbers it illustrates. The image URLs are absolute
-  `raw.githubusercontent.com` ones so the grid renders on crates.io as well as
-  on GitHub. Each thumbnail opens the example running in the browser (the
-  upstream `web/` shell, deployed to <https://oneilltomhq.github.io/three-rs/>); the
-  caption under it links the ported source, and the rung's progress note when
-  there is one.
+  numbers it illustrates. Relative links keep the frames, Rust source and progress notes on the same revision. Open a thumbnail for the saved frame. For live examples, [build the web viewer](../web/README.md).
 - **`target/gallery/index.html`**, local only: a filter box and one card per
   example, pairing our frame with Three's reference screenshot at full size,
   with the diff count, the steady frame, the draw calls and the triangles

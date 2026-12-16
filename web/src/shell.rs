@@ -81,7 +81,7 @@
 //! # Nothing of Three's is committed
 //!
 //! The manifests hold paths relative to a three.js checkout and the assets are
-//! fetched at run time from a pinned tag, the same promise `examples/gallery.rs`
+//! fetched at run time from a pinned commit, the same promise `examples/gallery.rs`
 //! keeps for the README's thumbnails.
 
 use std::cell::RefCell;
@@ -243,11 +243,20 @@ examples! {
 DepthTexture, webgpu_depth_texture, "../../examples/webgpu_depth_texture.rs";
 InstanceMesh, webgpu_instance_mesh, "../../examples/webgpu_instance_mesh.rs";
 MaterialsBasic, webgpu_materials_basic, "../../examples/webgpu_materials_basic.rs";
+Tonemapping, webgpu_tonemapping, "../../examples/webgpu_tonemapping.rs";
+ParallaxUv, webgpu_parallax_uv, "../../examples/webgpu_parallax_uv.rs";
+MaterialsDisplacementmap, webgpu_materials_displacementmap, "../../examples/webgpu_materials_displacementmap.rs";
+MaterialsLightmap, webgpu_materials_lightmap, "../../examples/webgpu_materials_lightmap.rs";
 Rtt, webgpu_rtt, "../../examples/webgpu_rtt.rs";
 LightsPhong, webgpu_lights_phong, "../../examples/webgpu_lights_phong.rs";
 Morphtargets, webgpu_morphtargets, "../../examples/webgpu_morphtargets.rs";
+MorphtargetsFace, webgpu_morphtargets_face, "../../examples/webgpu_morphtargets_face.rs";
 Shadowmap, webgpu_shadowmap, "../../examples/webgpu_shadowmap.rs";
+ShadowmapCsm, webgpu_shadowmap_csm, "../../examples/webgpu_shadowmap_csm.rs";
+ShadowmapArray, webgpu_shadowmap_array, "../../examples/webgpu_shadowmap_array.rs";
+ShadowContact, webgpu_shadow_contact, "../../examples/webgpu_shadow_contact.rs";
 LightsPhysical, webgpu_lights_physical, "../../examples/webgpu_lights_physical.rs";
+LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
 TslGalaxy, webgpu_tsl_galaxy, "../../examples/webgpu_tsl_galaxy.rs";
 Skinning, webgpu_skinning, "../../examples/webgpu_skinning.rs";
@@ -255,11 +264,15 @@ MeshBatch, webgpu_mesh_batch, "../../examples/webgpu_mesh_batch.rs";
 PostprocessingRadialBlur, webgpu_postprocessing_radial_blur, "../../examples/webgpu_postprocessing_radial_blur.rs";
 Materials, webgpu_materials, "../../examples/webgpu_materials.rs";
 PostprocessingSsaa, webgpu_postprocessing_ssaa, "../../examples/webgpu_postprocessing_ssaa.rs";
+PostprocessingAo, webgpu_postprocessing_ao, "../../examples/webgpu_postprocessing_ao.rs";
+PostprocessingSss, webgpu_postprocessing_sss, "../../examples/webgpu_postprocessing_sss.rs";
 PmremCubemap, webgpu_pmrem_cubemap, "../../examples/webgpu_pmrem_cubemap.rs";
 PostprocessingBloomSelective, webgpu_postprocessing_bloom_selective, "../../examples/webgpu_postprocessing_bloom_selective.rs";
 ComputePoints, webgpu_compute_points, "../../examples/webgpu_compute_points.rs";
+ComputeGeometry, webgpu_compute_geometry, "../../examples/webgpu_compute_geometry.rs";
 LinesFat, webgpu_lines_fat, "../../examples/webgpu_lines_fat.rs";
 LinesFatRaycasting, webgpu_lines_fat_raycasting, "../../examples/webgpu_lines_fat_raycasting.rs";
+LinesFatWireframe, webgpu_lines_fat_wireframe, "../../examples/webgpu_lines_fat_wireframe.rs";
 PmremTest, webgpu_pmrem_test, "../../examples/webgpu_pmrem_test.rs";
 PostprocessingDifference, webgpu_postprocessing_difference, "../../examples/webgpu_postprocessing_difference.rs";
 PostprocessingDirect, webgpu_postprocessing_direct, "../../examples/webgpu_postprocessing_direct.rs";
@@ -268,6 +281,7 @@ PostprocessingAnamorphic, webgpu_postprocessing_anamorphic, "../../examples/webg
 PmremScene, webgpu_pmrem_scene, "../../examples/webgpu_pmrem_scene.rs";
 PostprocessingBloom, webgpu_postprocessing_bloom, "../../examples/webgpu_postprocessing_bloom.rs";
 MaterialsEnvmaps, webgpu_materials_envmaps, "../../examples/webgpu_materials_envmaps.rs";
+MaterialsEnvmapsGroundprojected, webgpu_materials_envmaps_groundprojected, "../../examples/webgpu_materials_envmaps_groundprojected.rs";
 MaterialsCubemapMipmaps, webgpu_materials_cubemap_mipmaps, "../../examples/webgpu_materials_cubemap_mipmaps.rs";
 PostprocessingBloomEmissive, webgpu_postprocessing_bloom_emissive, "../../examples/webgpu_postprocessing_bloom_emissive.rs";
 InstanceUniform, webgpu_instance_uniform, "../../examples/webgpu_instance_uniform.rs";
@@ -276,13 +290,16 @@ PmremEquirectangular, webgpu_pmrem_equirectangular, "../../examples/webgpu_pmrem
 PostprocessingCa, webgpu_postprocessing_ca, "../../examples/webgpu_postprocessing_ca.rs";
 LoaderGltf, webgpu_loader_gltf, "../../examples/webgpu_loader_gltf.rs";
 Mrt, webgpu_mrt, "../../examples/webgpu_mrt.rs";
+MrtMask, webgpu_mrt_mask, "../../examples/webgpu_mrt_mask.rs";
 CustomFogBackground, webgpu_custom_fog_background, "../../examples/webgpu_custom_fog_background.rs";
 LoaderGltfSheen, webgpu_loader_gltf_sheen, "../../examples/webgpu_loader_gltf_sheen.rs";
 Deferred, webgpu_deferred, "../../examples/webgpu_deferred.rs";
 LoaderGltfAnisotropy, webgpu_loader_gltf_anisotropy, "../../examples/webgpu_loader_gltf_anisotropy.rs";
 LoaderGltfTransmission, webgpu_loader_gltf_transmission, "../../examples/webgpu_loader_gltf_transmission.rs";
+LoaderGltfDispersion, webgpu_loader_gltf_dispersion, "../../examples/webgpu_loader_gltf_dispersion.rs";
 MaterialsTextureManualmipmap, webgpu_materials_texture_manualmipmap, "../../examples/webgpu_materials_texture_manualmipmap.rs";
 TslVfxFlames, webgpu_tsl_vfx_flames, "../../examples/webgpu_tsl_vfx_flames.rs";
+TslVfxTornado, webgpu_tsl_vfx_tornado, "../../examples/webgpu_tsl_vfx_tornado.rs";
 ProceduralTexture, webgpu_procedural_texture, "../../examples/webgpu_procedural_texture.rs";
 PostprocessingSobel, webgpu_postprocessing_sobel, "../../examples/webgpu_postprocessing_sobel.rs";
 PostprocessingFxaa, webgpu_postprocessing_fxaa, "../../examples/webgpu_postprocessing_fxaa.rs";
@@ -290,8 +307,11 @@ PostprocessingTransition, webgpu_postprocessing_transition, "../../examples/webg
 TslRagingSea, webgpu_tsl_raging_sea, "../../examples/webgpu_tsl_raging_sea.rs";
 TslAngularSlicing, webgpu_tsl_angular_slicing, "../../examples/webgpu_tsl_angular_slicing.rs";
 Textures2dArrayCompressed, webgpu_textures_2d_array_compressed, "../../examples/webgpu_textures_2d-array_compressed.rs", "webgpu_textures_2d-array_compressed";
+Textures2dArray, webgpu_textures_2d_array, "../../examples/webgpu_textures_2d-array.rs", "webgpu_textures_2d-array";
 ComputeTexture, webgpu_compute_texture, "../../examples/webgpu_compute_texture.rs";
+ComputeTexture3d, webgpu_compute_texture_3d, "../../examples/webgpu_compute_texture_3d.rs";
 VolumePerlin, webgpu_volume_perlin, "../../examples/webgpu_volume_perlin.rs";
+VolumeCloud, webgpu_volume_cloud, "../../examples/webgpu_volume_cloud.rs";
 ShadowmapVsm, webgpu_shadowmap_vsm, "../../examples/webgpu_shadowmap_vsm.rs";
 ShadowmapPointlight, webgpu_shadowmap_pointlight, "../../examples/webgpu_shadowmap_pointlight.rs";
 StructDrawindirect, webgpu_struct_drawindirect, "../../examples/webgpu_struct_drawindirect.rs";
@@ -318,17 +338,52 @@ TexturesPartialupdate, webgpu_textures_partialupdate, "../../examples/webgpu_tex
 Layers, webgpu_layers, "../../examples/webgpu_layers.rs";
 LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../examples/webgpu_loader_gltf_diffuse_roughness.rs";
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
+CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+Sculpt, webgpu_sculpt, "../../examples/webgpu_sculpt.rs";
+GaussianSplat, webgpu_gaussian_splat, "../../examples/webgpu_gaussian_splat.rs";
+MaterialsSss, webgpu_materials_sss, "../../examples/webgpu_materials_sss.rs";
+MaterialsRetroreflection, webgpu_materials_retroreflection, "../../examples/webgpu_materials_retroreflection.rs";
+LightsClustered, webgpu_lights_clustered, "../../examples/webgpu_lights_clustered.rs";
+Lensflares, webgpu_lensflares, "../../examples/webgpu_lensflares.rs";
+GeometryLoft, webgpu_geometry_loft, "../../examples/webgpu_geometry_loft.rs";
+AnimationRetargetingReadyplayer, webgpu_animation_retargeting_readyplayer, "../../examples/webgpu_animation_retargeting_readyplayer.rs";
+VolumeCaustics, webgpu_volume_caustics, "../../examples/webgpu_volume_caustics.rs";
+Caustics, webgpu_caustics, "../../examples/webgpu_caustics.rs";
+AnimationRetargeting, webgpu_animation_retargeting, "../../examples/webgpu_animation_retargeting.rs";
+GeneratorBuilding, webgpu_generator_building, "../../examples/webgpu_generator_building.rs";
+SkinningInstancing, webgpu_skinning_instancing, "../../examples/webgpu_skinning_instancing.rs";
+CubemapDynamic, webgpu_cubemap_dynamic, "../../examples/webgpu_cubemap_dynamic.rs";
+CustomFogScattering, webgpu_custom_fog_scattering, "../../examples/webgpu_custom_fog_scattering.rs";
+TslWood, webgpu_tsl_wood, "../../examples/webgpu_tsl_wood.rs";
+ComputeWater, webgpu_compute_water, "../../examples/webgpu_compute_water.rs";
+LightprobesComplex, webgpu_lightprobes_complex, "../../examples/webgpu_lightprobes_complex.rs";
+Lightprobes, webgpu_lightprobes, "../../examples/webgpu_lightprobes.rs";
+TslProceduralTerrain, webgpu_tsl_procedural_terrain, "../../examples/webgpu_tsl_procedural_terrain.rs";
+LightsSunlight, webgpu_lights_sunlight, "../../examples/webgpu_lights_sunlight.rs";
+LightsDynamic, webgpu_lights_dynamic, "../../examples/webgpu_lights_dynamic.rs";
+LightsIesSpotlight, webgpu_lights_ies_spotlight, "../../examples/webgpu_lights_ies_spotlight.rs";
+ComputeParticlesRain, webgpu_compute_particles_rain, "../../examples/webgpu_compute_particles_rain.rs";
+ComputeParticlesSnow, webgpu_compute_particles_snow, "../../examples/webgpu_compute_particles_snow.rs";
+PostprocessingFog, webgpu_postprocessing_fog, "../../examples/webgpu_postprocessing_fog.rs";
+ParticlesSoft, webgpu_particles_soft, "../../examples/webgpu_particles_soft.rs";
+BackdropWater, webgpu_backdrop_water, "../../examples/webgpu_backdrop_water.rs";
+Reflection, webgpu_reflection, "../../examples/webgpu_reflection.rs";
+ReflectionBlurred, webgpu_reflection_blurred, "../../examples/webgpu_reflection_blurred.rs";
+ReflectionRoughness, webgpu_reflection_roughness, "../../examples/webgpu_reflection_roughness.rs";
 TslHalftone, webgpu_tsl_halftone, "../../examples/webgpu_tsl_halftone.rs";
 TslEarth, webgpu_tsl_earth, "../../examples/webgpu_tsl_earth.rs";
 Lightprobe, webgpu_lightprobe, "../../examples/webgpu_lightprobe.rs";
 LightprobeCubecamera, webgpu_lightprobe_cubecamera, "../../examples/webgpu_lightprobe_cubecamera.rs", await;
 Sky, webgpu_sky, "../../examples/webgpu_sky.rs";
 Backdrop, webgpu_backdrop, "../../examples/webgpu_backdrop.rs";
+BackdropArea, webgpu_backdrop_area, "../../examples/webgpu_backdrop_area.rs";
 PostprocessingMotionBlur, webgpu_postprocessing_motion_blur, "../../examples/webgpu_postprocessing_motion_blur.rs";
 Portal, webgpu_portal, "../../examples/webgpu_portal.rs";
 DisplayStereo, webgpu_display_stereo, "../../examples/webgpu_display_stereo.rs";
 Ocean, webgpu_ocean, "../../examples/webgpu_ocean.rs";
+Sandbox, webgpu_sandbox, "../../examples/webgpu_sandbox.rs";
+Water, webgpu_water, "../../examples/webgpu_water.rs";
 PostprocessingGodrays, webgpu_postprocessing_godrays, "../../examples/webgpu_postprocessing_godrays.rs";
 PostprocessingLensflare, webgpu_postprocessing_lensflare, "../../examples/webgpu_postprocessing_lensflare.rs";
 PostprocessingDofBasic, webgpu_postprocessing_dof_basic, "../../examples/webgpu_postprocessing_dof_basic.rs";
@@ -350,10 +405,8 @@ MaterialsTransmission, webgpu_materials_transmission, "../../examples/webgpu_mat
 const THREE_JS_REV: &str = "5f610f516730eb11e0166d9fc21dfc34538dcdeb";
 const ASSET_BASE: &str = "https://raw.githubusercontent.com/mrdoob/three.js";
 
-/// Our own rendered frame for each example, for the browsers that cannot run
-/// one. Same raw-GitHub URLs the README's gallery grid uses.
-const GALLERY_BASE: &str =
-    "https://raw.githubusercontent.com/erkamyaman/three-rs/main/docs/gallery";
+/// Serve the same still as the menu, from this build even before upstream merges.
+const GALLERY_BASE: &str = "./gallery";
 
 /// One running example and the browser state it needs per frame.
 ///
@@ -415,7 +468,7 @@ impl Page {
     }
 
     fn has_controls(&mut self) -> bool {
-        self.example.controls().is_some()
+        matches!(self.example, Example::Lensflares(_)) || self.example.controls().is_some()
     }
 
     /// The window changed size: the example's own `onWindowResize()`, the
@@ -704,7 +757,7 @@ async fn run() -> Result<(), String> {
     ));
 
     if requested_hold() {
-        return publish_graded_frame(example.renderer()).await;
+        return publish_graded_frame(&mut example).await;
     }
 
     let page = Rc::new(RefCell::new(Page {
@@ -738,11 +791,55 @@ async fn run() -> Result<(), String> {
 /// Reads the renderer's canvas texture back and hands it to the page's
 /// JavaScript as `window.__three_rs_graded`, then sets `data-graded`. See
 /// "Held on the graded frame" in the module header.
-async fn publish_graded_frame(renderer: &mut three_rs::Renderer) -> Result<(), String> {
-    let (width, height, pixels) = renderer
+async fn publish_graded_frame(example: &mut Example) -> Result<(), String> {
+    let (width, height, pixels) = example
+        .renderer()
         .read_canvas_pixels_async()
         .await
         .map_err(|error| format!("cannot read the graded frame back: {error}"))?;
+
+    let (rgba, tail) = pixels.as_chunks::<4>();
+    if rgba.is_empty()
+        || !tail.is_empty()
+        || rgba.len() as u64 != u64::from(width) * u64::from(height)
+    {
+        return Err("the graded frame is not a complete RGBA image".into());
+    }
+
+    // A blank frame passes the reference comparator on both of these pages.
+    // Mirror the native checks. Keep the original frame for the JPEG comparison.
+    match example {
+        Example::ComputePoints(_) if !rgba.iter().any(|px| px[0] > 0) => {
+            return Err("compute_points drew no particles".into());
+        }
+        Example::StructDrawindirect(_) => {
+            let background = &rgba[0];
+            if !rgba.iter().all(|px| px == background) {
+                return Err("indirect draw ran before the kernels filled its arguments".into());
+            }
+            // The first render precedes the compute dispatch. The next render
+            // must consume the draw arguments, even with the clock held at zero.
+            example.animate();
+            let (next_width, next_height, second) = example
+                .renderer()
+                .read_canvas_pixels_async()
+                .await
+                .map_err(|error| format!("cannot read the indirect draw: {error}"))?;
+            if (width, height, pixels.len()) != (next_width, next_height, second.len()) {
+                return Err("indirect frame dimensions changed".into());
+            }
+            let drawn = second
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|px| *px != background)
+                .count();
+            if drawn <= rgba.len() / 10 {
+                return Err(format!("indirect draw changed only {drawn} pixels"));
+            }
+        }
+        _ => {}
+    }
 
     let graded = js_sys::Object::new();
     let set = |key: &str, value: &JsValue| {
@@ -856,8 +953,38 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
                 let _ = canvas.focus();
                 event.prevent_default();
                 let mut page = page.borrow_mut();
+                if let Example::ComputeWater(app) = &mut page.example {
+                    if event.button() == 0 {
+                        webgpu_compute_water::pointer_move(
+                            app,
+                            event.offset_x().into(),
+                            event.offset_y().into(),
+                        );
+                        webgpu_compute_water::pointer_down(app);
+                    }
+                }
+
+                if event.button() == 0 {
+                    if let Example::Sculpt(app) = &mut page.example {
+                        webgpu_sculpt::pointer_down(
+                            app,
+                            event.offset_x().into(),
+                            event.offset_y().into(),
+                        );
+                    }
+                }
+                if let Example::GaussianSplat(app) = &mut page.example {
+                    webgpu_gaussian_splat::pointer_down(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
                 if let Some((controls, mut camera)) = page.example.controls_and_camera() {
                     controls.pointer_down(&mut camera, &pointer_event(&event));
+                };
+                if let Example::Lensflares(app) = &mut page.example {
+                    app.controls.pointer_down(pointer_event(&event).button);
                 };
             },
         );
@@ -872,6 +999,42 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
             move |event: web_sys::PointerEvent| {
                 event.prevent_default();
                 let mut page = page.borrow_mut();
+                if let Example::ComputeWater(app) = &mut page.example {
+                    webgpu_compute_water::pointer_move(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
+
+                if let Example::Lensflares(app) = &mut page.example {
+                    app.controls
+                        .pointer_move(f64::from(event.offset_x()), f64::from(event.offset_y()));
+                }
+                if let Example::Sculpt(app) = &mut page.example {
+                    webgpu_sculpt::pointer_move(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                        event.buttons() != 0,
+                    );
+                }
+                if event.buttons() == 0 {
+                    let (x, y) = (f64::from(event.offset_x()), f64::from(event.offset_y()));
+                    let (w, h) = page.size;
+                    match &mut page.example {
+                        Example::ComputeGeometry(app) => {
+                            webgpu_compute_geometry::pointer_move(app, x, y, w, h)
+                        }
+                        Example::LinesFatRaycasting(app) => {
+                            webgpu_lines_fat_raycasting::pointer_move(app, x, y, w, h)
+                        }
+                        Example::PostprocessingOutline(app) => {
+                            webgpu_postprocessing_outline::pointer_move(app, x, y, w, h)
+                        }
+                        _ => {}
+                    }
+                }
                 if let Some((controls, mut camera)) = page.example.controls_and_camera() {
                     controls.pointer_move(&mut camera, &pointer_event(&event));
                 };
@@ -879,12 +1042,58 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
         );
     }
 
+    {
+        let page = page.clone();
+        listen(
+            canvas,
+            "pointerleave",
+            true,
+            move |_: web_sys::PointerEvent| {
+                if let Example::Sculpt(app) = &mut page.borrow_mut().example {
+                    webgpu_sculpt::pointer_leave(app);
+                }
+            },
+        );
+    }
     for name in ["pointerup", "pointercancel"] {
         let page = page.clone();
         let canvas_for_release = canvas.clone();
         listen(canvas, name, true, move |event: web_sys::PointerEvent| {
             let _ = canvas_for_release.release_pointer_capture(event.pointer_id());
             let mut page = page.borrow_mut();
+            if let Example::ComputeWater(app) = &mut page.example {
+                if name == "pointercancel" || event.button() == 0 {
+                    webgpu_compute_water::pointer_up(app);
+                }
+            }
+
+            if let Example::Sculpt(app) = &mut page.example {
+                if name == "pointercancel" {
+                    webgpu_sculpt::pointer_cancel(app);
+                } else if event.button() == 0 {
+                    webgpu_sculpt::pointer_up(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
+            }
+            if name == "pointerup" {
+                if let Example::GaussianSplat(app) = &mut page.example {
+                    webgpu_gaussian_splat::pointer_up(
+                        app,
+                        event.offset_x().into(),
+                        event.offset_y().into(),
+                    );
+                }
+            }
+            if let Example::Lensflares(app) = &mut page.example {
+                if name == "pointercancel" {
+                    app.controls.pointer_cancel();
+                } else {
+                    app.controls.pointer_up(pointer_event(&event).button);
+                }
+            }
             if let Some(controls) = page.example.controls() {
                 controls.pointer_up(&pointer_event(&event));
             }
@@ -911,6 +1120,44 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
         },
     );
 
+    for down in [true, false] {
+        let page = page.clone();
+        listen(
+            canvas,
+            if down { "keydown" } else { "keyup" },
+            false,
+            move |event: web_sys::KeyboardEvent| {
+                use three_rs::addons::controls::KeyCode;
+                let mut page = page.borrow_mut();
+                if let Example::Lensflares(app) = &mut page.example {
+                    let key = match event.code().as_str() {
+                        "KeyW" => KeyCode::KeyW,
+                        "KeyA" => KeyCode::KeyA,
+                        "KeyS" => KeyCode::KeyS,
+                        "KeyD" => KeyCode::KeyD,
+                        "KeyR" => KeyCode::KeyR,
+                        "KeyF" => KeyCode::KeyF,
+                        "KeyQ" => KeyCode::KeyQ,
+                        "KeyE" => KeyCode::KeyE,
+                        "ArrowUp" => KeyCode::ArrowUp,
+                        "ArrowDown" => KeyCode::ArrowDown,
+                        "ArrowLeft" => KeyCode::ArrowLeft,
+                        "ArrowRight" => KeyCode::ArrowRight,
+                        "ShiftLeft" => KeyCode::ShiftLeft,
+                        "ShiftRight" => KeyCode::ShiftRight,
+                        _ => return,
+                    };
+                    event.prevent_default();
+                    if down {
+                        app.controls.key_down(key, event.alt_key());
+                    } else {
+                        app.controls.key_up(key);
+                    }
+                }
+            },
+        );
+    }
+
     {
         let page = page.clone();
         listen(
@@ -918,6 +1165,12 @@ fn install_input(page: &Rc<RefCell<Page>>, canvas: &web_sys::HtmlCanvasElement) 
             "keydown",
             false,
             move |event: web_sys::KeyboardEvent| {
+                if let Example::Sculpt(app) = &mut page.borrow_mut().example {
+                    if !event.repeat() && webgpu_sculpt::key(app, &event.key()) {
+                        event.prevent_default();
+                        return;
+                    }
+                }
                 let Some(key) = key_event(&event) else { return };
                 event.prevent_default();
                 let mut page = page.borrow_mut();

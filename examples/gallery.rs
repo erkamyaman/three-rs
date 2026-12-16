@@ -59,15 +59,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-/// The repository the README's absolute URLs point into.
-const REPO: &str = "https://github.com/erkamyaman/three-rs";
-/// Raw file URLs, so crates.io (which does not rewrite relative links)
-/// renders the grid's images.
-const RAW: &str = "https://raw.githubusercontent.com/erkamyaman/three-rs/main";
-/// The upstream browser shell on GitHub Pages; each
-/// thumbnail opens its example running there, at `?example=<name>`.
-const PAGES: &str = "https://oneilltomhq.github.io/three-rs/";
-
+/// Relative paths keep the gallery on the revision under review.
+const REPO: &str = ".";
+const RAW: &str = ".";
 /// The markers the README grid is regenerated between. A rung worker adding
 /// a row to the graded table never touches what is inside them.
 const GALLERY_START: &str = "<!-- gallery:start -->";
@@ -366,11 +360,11 @@ fn readme_grid(rows: &[&Entry]) -> String {
             let _ = write!(
                 images,
                 " [<img src=\"{RAW}/docs/gallery/{name}.jpg\" alt=\"{name}\" \
-                 width=\"{README_IMG_WIDTH}\">]({PAGES}?example={name}) |"
+                 width=\"{README_IMG_WIDTH}\">]({RAW}/docs/gallery/{name}.jpg) |"
             );
-            let _ = write!(captions, " [`{name}`]({REPO}/blob/main/examples/{name}.rs)");
+            let _ = write!(captions, " [`{name}`]({REPO}/examples/{name}.rs)");
             if let Some(doc) = &entry.progress_doc {
-                let _ = write!(captions, " · [notes]({REPO}/blob/main/docs/{doc})");
+                let _ = write!(captions, " · [notes]({REPO}/docs/{doc})");
             }
             captions.push_str(" |");
         }
@@ -386,10 +380,7 @@ fn readme_grid(rows: &[&Entry]) -> String {
 
     // Our own frames, and how to put them back when a rung lands.
     out.push_str(&format!(
-        "\n<sub>Reference gallery from the upstream port. \
-         Each thumbnail opens the upstream WebGPU demo \
-         ([all of them]({PAGES})); the caption links the source in this repository. \
-         See [`docs/gallery.md`]({REPO}/blob/main/docs/gallery.md).</sub>\n"
+        "\n<sub>Open a frame to inspect it or follow the caption to the Rust source. See [`docs/gallery.md`]({REPO}/docs/gallery.md).</sub>\n"
     ));
 
     out
@@ -1263,8 +1254,11 @@ Measured on Intel Iris Xe.
                 pending = false;
             }
         }
+        // Rust identifiers map a hyphen in an upstream filename to "_".
+        let identifiers: BTreeSet<_> = ignored.iter().map(|name| name.replace('-', "_")).collect();
+        assert_eq!(identifiers.len(), ignored.len(), "ambiguous page names");
         assert_eq!(
-            ignored, e2e_ignored,
+            identifiers, e2e_ignored,
             "docs/parity.md's ignored-page table and the #[ignore]d rungs in tests/e2e/main.rs differ"
         );
         assert!(
@@ -1356,17 +1350,17 @@ Measured on Intel Iris Xe.
         assert!(grid.contains(&format!("{RAW}/docs/gallery/webgpu_rtt.jpg")));
         // Every image opens its example running on Pages...
         assert!(grid.contains(&format!(
-            "width=\"{README_IMG_WIDTH}\">]({PAGES}?example=webgpu_rtt)"
+            "width=\"{README_IMG_WIDTH}\">]({RAW}/docs/gallery/webgpu_rtt.jpg)"
         )));
         assert!(grid.contains(&format!(
-            "width=\"{README_IMG_WIDTH}\">]({PAGES}?example=webgpu_tsl_galaxy)"
+            "width=\"{README_IMG_WIDTH}\">]({RAW}/docs/gallery/webgpu_tsl_galaxy.jpg)"
         )));
         // ...every caption links the source...
-        assert!(grid.contains(&format!("{REPO}/blob/main/examples/webgpu_rtt.rs")));
-        assert!(grid.contains(&format!("{REPO}/blob/main/examples/webgpu_tsl_galaxy.rs")));
+        assert!(grid.contains(&format!("{REPO}/examples/webgpu_rtt.rs")));
+        assert!(grid.contains(&format!("{REPO}/examples/webgpu_tsl_galaxy.rs")));
         // ...and the progress note where there is one, and only there.
         assert!(grid.contains(&format!(
-            "{REPO}/blob/main/examples/webgpu_rtt.rs) · [notes]({REPO}/blob/main/docs/rung4-progress.md) |"
+            "{REPO}/examples/webgpu_rtt.rs) · [notes]({REPO}/docs/rung4-progress.md) |"
         )));
         assert_eq!(grid.matches("[notes]").count(), 1);
         // No image links anywhere but Pages.

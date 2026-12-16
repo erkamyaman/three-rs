@@ -19,6 +19,26 @@ fn names(gltf: &three_rs::loaders::Gltf) -> Vec<String> {
 }
 
 #[test]
+fn unnamed_mesh_nodes_keep_a_unique_animation_target_name() {
+    let doc = serde_json::json!({
+        "asset": { "version": "2.0" },
+        "accessors": [{ "componentType": 5126, "count": 3, "type": "VEC3",
+                        "min": [0, 0, 0], "max": [0, 0, 0] }],
+        "meshes": [
+            { "name": "jaw left", "primitives": [{ "attributes": { "POSITION": 0 } }] },
+            { "name": "jaw left", "primitives": [{ "attributes": { "POSITION": 0 } }] },
+            { "primitives": [{ "attributes": { "POSITION": 0 } }] },
+            { "name": "unused", "primitives": [{ "attributes": { "POSITION": 0 } }] }
+        ],
+        "nodes": [{ "mesh": 0 }, { "mesh": 1 }, { "mesh": 2 }, { "mesh": 3, "name": "head" }, {}],
+        "scenes": [{ "nodes": [0, 1, 2, 3, 4] }]
+    });
+    let gltf = GltfLoader::parse(doc.to_string().as_bytes(), Default::default()).unwrap();
+    let names: Vec<_> = gltf.nodes.iter().map(|n| n.borrow().name.clone()).collect();
+    assert_eq!(names, ["jaw_left", "jaw_left_1", "mesh_2", "head", ""]);
+}
+
+#[test]
 fn michelle_tree() {
     let gltf = GltfLoader::load(models().join("Michelle.glb")).unwrap();
     let names = names(&gltf);
@@ -424,6 +444,60 @@ fn unread_required_extension_is_an_error() {
     );
 }
 
+/// An empty extension selects physical material defaults. An absent extension
+/// leaves the field unset. A nonzero value is preserved even above 1.
+#[test]
+fn required_dispersion_loads() {
+    let json = br#"{
+        "asset": { "version": "2.0" },
+        "extensionsUsed": [ "KHR_materials_dispersion" ],
+        "extensionsRequired": [ "KHR_materials_dispersion" ],
+        "scenes": [ { "nodes": [] } ],
+        "scene": 0,
+        "materials": [
+            {},
+            { "extensions": { "KHR_materials_dispersion": {} } },
+            { "extensions": { "KHR_materials_dispersion": { "dispersion": 2.5 } } }
+        ]
+    }"#;
+    let gltf = GltfLoader::parse(json, std::path::PathBuf::from(".")).unwrap();
+    assert_eq!(gltf.materials[0].dispersion, None);
+    assert_eq!(gltf.materials[1].dispersion, Some(0.0));
+    assert_eq!(gltf.materials[2].dispersion, Some(2.5));
+}
+
+/// Each refractive index in the Khronos sample has five different spreads.
+/// Check the final materials used to render the meshes as well as the JSON.
+#[test]
+fn dispersion_test_prisms() {
+    use three_rs::materials::MaterialKind;
+
+    let gltf = GltfLoader::load(models().join("DispersionTest.glb")).unwrap();
+    let mut prisms = Vec::new();
+    gltf.scene.traverse(&mut |node| {
+        let node = node.borrow();
+        if let Some(material) = node.mesh().and_then(|mesh| mesh.material.as_ref()) {
+            if material.transmission > 0.0 {
+                assert_eq!(material.kind, MaterialKind::Physical);
+                prisms.push((material.ior, material.dispersion));
+            }
+        }
+    });
+    prisms.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    assert_eq!(prisms.len(), 25);
+    for (row, ior) in prisms
+        .as_chunks::<5>()
+        .0
+        .iter()
+        .zip([1., 1.33, 1.5, 1.76, 2.42])
+    {
+        for ((actual, spread), expected) in row.iter().zip([0., 0.5, 1., 2., 5.]) {
+            assert!((actual - ior).abs() < 1e-6);
+            assert_eq!(*spread, expected);
+        }
+    }
+}
+
 /// `KHR_materials_iridescence` in `extensionsRequired` loads (#330). The
 /// loader has read the extension since `webgpu_loader_gltf_iridescence`, but
 /// `SUPPORTED_EXTENSIONS` left it out, so a file that required it was refused
@@ -562,10 +636,9 @@ fn anisotropy_and_clearcoat_maps_are_texture_refs() {
 /// `KHR_texture_basisu`: a texture whose extension names a KTX 2.0 image is
 /// loaded through `KTX2Loader`, and the plain `source` (a PNG fallback, here
 /// one that does not exist) is never read — `GLTFTextureBasisUExtension`
-/// runs before the default `loadTexture`. None of three's own basisu assets
-/// loads in the port yet (`CarbonFrameBike.glb` also needs Draco,
-/// `facecap.glb` and `coffeemat.glb` meshopt), so the document is built here
-/// around one of the `textures/ktx2/` samples. The transcode itself is
+/// runs before the default `loadTexture`. This fixture isolates the fallback
+/// choice from the Draco and meshopt compression in three's sample assets.
+/// The transcode itself is
 /// checked byte for byte against three in `tests/ktx2_loader.rs`.
 #[test]
 fn khr_texture_basisu_goes_through_ktx2_loader() {

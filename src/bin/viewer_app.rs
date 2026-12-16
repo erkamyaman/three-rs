@@ -57,8 +57,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use three_rs::addons::controls::{
-    Key as OrbitKey, KeyEvent, MouseButton as OrbitButton, OrbitControls, PointerEvent, WheelDelta,
-    WheelEvent,
+    Key as OrbitKey, KeyEvent, MouseButton as OrbitButton, OrbitControls, PointerEvent,
+    PointerType, TransformPointerEvent, WheelDelta, WheelEvent,
 };
 use three_rs::cameras::CameraMut;
 use three_rs::Renderer;
@@ -205,11 +205,56 @@ examples! {
 DepthTexture, webgpu_depth_texture, "../../examples/webgpu_depth_texture.rs";
 InstanceMesh, webgpu_instance_mesh, "../../examples/webgpu_instance_mesh.rs";
 MaterialsBasic, webgpu_materials_basic, "../../examples/webgpu_materials_basic.rs";
+Tonemapping, webgpu_tonemapping, "../../examples/webgpu_tonemapping.rs";
+ParallaxUv, webgpu_parallax_uv, "../../examples/webgpu_parallax_uv.rs";
+MaterialsDisplacementmap, webgpu_materials_displacementmap, "../../examples/webgpu_materials_displacementmap.rs";
+MaterialsLightmap, webgpu_materials_lightmap, "../../examples/webgpu_materials_lightmap.rs";
 Rtt, webgpu_rtt, "../../examples/webgpu_rtt.rs";
 LightsPhong, webgpu_lights_phong, "../../examples/webgpu_lights_phong.rs";
+LightsPointlights, webgpu_lights_pointlights, "../../examples/webgpu_lights_pointlights.rs";
 Morphtargets, webgpu_morphtargets, "../../examples/webgpu_morphtargets.rs";
+MorphtargetsFace, webgpu_morphtargets_face, "../../examples/webgpu_morphtargets_face.rs";
 Shadowmap, webgpu_shadowmap, "../../examples/webgpu_shadowmap.rs";
+ShadowmapCsm, webgpu_shadowmap_csm, "../../examples/webgpu_shadowmap_csm.rs";
+ShadowmapArray, webgpu_shadowmap_array, "../../examples/webgpu_shadowmap_array.rs";
+ShadowContact, webgpu_shadow_contact, "../../examples/webgpu_shadow_contact.rs";
 LightsPhysical, webgpu_lights_physical, "../../examples/webgpu_lights_physical.rs";
+LightsRectarealight, webgpu_lights_rectarealight, "../../examples/webgpu_lights_rectarealight.rs";
+MaterialsEnvmapsBpcem, webgpu_materials_envmaps_bpcem, "../../examples/webgpu_materials_envmaps_bpcem.rs";
+TslComputeAttractorsParticles, webgpu_tsl_compute_attractors_particles, "../../examples/webgpu_tsl_compute_attractors_particles.rs";
+ComputeBirds, webgpu_compute_birds, "../../examples/webgpu_compute_birds.rs";
+ComputeReduce, webgpu_compute_reduce, "../../examples/webgpu_compute_reduce.rs";
+ComputeCloth, webgpu_compute_cloth, "../../examples/webgpu_compute_cloth.rs";
+TslVfxLinkedparticles, webgpu_tsl_vfx_linkedparticles, "../../examples/webgpu_tsl_vfx_linkedparticles.rs";
+MaterialsMatcap, webgpu_materials_matcap, "../../examples/webgpu_materials_matcap.rs";
+LoaderTextureKtx2, webgpu_loader_texture_ktx2, "../../examples/webgpu_loader_texture_ktx2.rs";
+MaterialxNoise, webgpu_materialx_noise, "../../examples/webgpu_materialx_noise.rs";
+ComputeRasterizer, webgpu_compute_rasterizer, "../../examples/webgpu_compute_rasterizer.rs";
+CustomFog, webgpu_custom_fog, "../../examples/webgpu_custom_fog.rs";
+InstancingMorph, webgpu_instancing_morph, "../../examples/webgpu_instancing_morph.rs";
+VolumeLighting, webgpu_volume_lighting, "../../examples/webgpu_volume_lighting.rs";
+VolumeLightingRectarea, webgpu_volume_lighting_rectarea, "../../examples/webgpu_volume_lighting_rectarea.rs";
+VolumeLightingTraa, webgpu_volume_lighting_traa, "../../examples/webgpu_volume_lighting_traa.rs";
+Hdr, webgpu_hdr, "../../examples/webgpu_hdr.rs";
+SkinningInstancingIndividual, webgpu_skinning_instancing_individual, "../../examples/webgpu_skinning_instancing_individual.rs";
+VolumeFire, webgpu_volume_fire, "../../examples/webgpu_volume_fire.rs";
+CameraLogarithmicdepthbuffer, webgpu_camera_logarithmicdepthbuffer, "../../examples/webgpu_camera_logarithmicdepthbuffer.rs";
+ReversedDepthBuffer, webgpu_reversed_depth_buffer, "../../examples/webgpu_reversed_depth_buffer.rs";
+MaterialsVideo, webgpu_materials_video, "../../examples/webgpu_materials_video.rs";
+GeneratorCity, webgpu_generator_city, "../../examples/webgpu_generator_city.rs";
+Shadertoy, webgpu_shadertoy, "../../examples/webgpu_shadertoy.rs";
+ComputeParticlesFluid, webgpu_compute_particles_fluid, "../../examples/webgpu_compute_particles_fluid.rs";
+LightprobesSponza, webgpu_lightprobes_sponza, "../../examples/webgpu_lightprobes_sponza.rs";
+Rendertarget2dArray3d, webgpu_rendertarget_2d_array_3d, "../../examples/webgpu_rendertarget_2d-array_3d.rs", "webgpu_rendertarget_2d-array_3d";
+ShadowmapProgressive, webgpu_shadowmap_progressive, "../../examples/webgpu_shadowmap_progressive.rs";
+ComputeRasterizerIbl, webgpu_compute_rasterizer_ibl, "../../examples/webgpu_compute_rasterizer_ibl.rs";
+PostprocessingSsgiBallpool, webgpu_postprocessing_ssgi_ballpool, "../../examples/webgpu_postprocessing_ssgi_ballpool.rs";
+MaterialsTextureHtml, webgpu_materials_texture_html, "../../examples/webgpu_materials_texture_html.rs";
+LoaderMaterialx, webgpu_loader_materialx, "../../examples/webgpu_loader_materialx.rs";
+Vxgi, webgpu_vxgi, "../../examples/webgpu_vxgi.rs";
+VxgiSponza, webgpu_vxgi_sponza, "../../examples/webgpu_vxgi_sponza.rs";
+LightsProjector, webgpu_lights_projector, "../../examples/webgpu_lights_projector.rs";
+LightsSpotlight, webgpu_lights_spotlight, "../../examples/webgpu_lights_spotlight.rs";
 PostprocessingMasking, webgpu_postprocessing_masking, "../../examples/webgpu_postprocessing_masking.rs";
 TslGalaxy, webgpu_tsl_galaxy, "../../examples/webgpu_tsl_galaxy.rs";
 Skinning, webgpu_skinning, "../../examples/webgpu_skinning.rs";
@@ -220,8 +265,11 @@ PostprocessingSsaa, webgpu_postprocessing_ssaa, "../../examples/webgpu_postproce
 PmremCubemap, webgpu_pmrem_cubemap, "../../examples/webgpu_pmrem_cubemap.rs";
 PostprocessingBloomSelective, webgpu_postprocessing_bloom_selective, "../../examples/webgpu_postprocessing_bloom_selective.rs";
 ComputePoints, webgpu_compute_points, "../../examples/webgpu_compute_points.rs";
+ComputeGeometry, webgpu_compute_geometry, "../../examples/webgpu_compute_geometry.rs";
+ComputeParticles, webgpu_compute_particles, "../../examples/webgpu_compute_particles.rs";
 LinesFat, webgpu_lines_fat, "../../examples/webgpu_lines_fat.rs";
 LinesFatRaycasting, webgpu_lines_fat_raycasting, "../../examples/webgpu_lines_fat_raycasting.rs";
+LinesFatWireframe, webgpu_lines_fat_wireframe, "../../examples/webgpu_lines_fat_wireframe.rs";
 PmremTest, webgpu_pmrem_test, "../../examples/webgpu_pmrem_test.rs";
 PostprocessingDifference, webgpu_postprocessing_difference, "../../examples/webgpu_postprocessing_difference.rs";
 PostprocessingDirect, webgpu_postprocessing_direct, "../../examples/webgpu_postprocessing_direct.rs";
@@ -230,6 +278,7 @@ PostprocessingAnamorphic, webgpu_postprocessing_anamorphic, "../../examples/webg
 PmremScene, webgpu_pmrem_scene, "../../examples/webgpu_pmrem_scene.rs";
 PostprocessingBloom, webgpu_postprocessing_bloom, "../../examples/webgpu_postprocessing_bloom.rs";
 MaterialsEnvmaps, webgpu_materials_envmaps, "../../examples/webgpu_materials_envmaps.rs";
+MaterialsEnvmapsGroundprojected, webgpu_materials_envmaps_groundprojected, "../../examples/webgpu_materials_envmaps_groundprojected.rs";
 MaterialsCubemapMipmaps, webgpu_materials_cubemap_mipmaps, "../../examples/webgpu_materials_cubemap_mipmaps.rs";
 PostprocessingBloomEmissive, webgpu_postprocessing_bloom_emissive, "../../examples/webgpu_postprocessing_bloom_emissive.rs";
 InstanceUniform, webgpu_instance_uniform, "../../examples/webgpu_instance_uniform.rs";
@@ -238,13 +287,18 @@ PmremEquirectangular, webgpu_pmrem_equirectangular, "../../examples/webgpu_pmrem
 PostprocessingCa, webgpu_postprocessing_ca, "../../examples/webgpu_postprocessing_ca.rs";
 LoaderGltf, webgpu_loader_gltf, "../../examples/webgpu_loader_gltf.rs";
 Mrt, webgpu_mrt, "../../examples/webgpu_mrt.rs";
+MrtMask, webgpu_mrt_mask, "../../examples/webgpu_mrt_mask.rs";
 CustomFogBackground, webgpu_custom_fog_background, "../../examples/webgpu_custom_fog_background.rs";
 LoaderGltfSheen, webgpu_loader_gltf_sheen, "../../examples/webgpu_loader_gltf_sheen.rs";
 Deferred, webgpu_deferred, "../../examples/webgpu_deferred.rs";
 LoaderGltfAnisotropy, webgpu_loader_gltf_anisotropy, "../../examples/webgpu_loader_gltf_anisotropy.rs";
 LoaderGltfTransmission, webgpu_loader_gltf_transmission, "../../examples/webgpu_loader_gltf_transmission.rs";
+LoaderGltfDispersion, webgpu_loader_gltf_dispersion, "../../examples/webgpu_loader_gltf_dispersion.rs";
 MaterialsTextureManualmipmap, webgpu_materials_texture_manualmipmap, "../../examples/webgpu_materials_texture_manualmipmap.rs";
 TslVfxFlames, webgpu_tsl_vfx_flames, "../../examples/webgpu_tsl_vfx_flames.rs";
+ComputeSortBitonic, webgpu_compute_sort_bitonic, "../../examples/webgpu_compute_sort_bitonic.rs";
+StorageBuffer, webgpu_storage_buffer, "../../examples/webgpu_storage_buffer.rs";
+TslVfxTornado, webgpu_tsl_vfx_tornado, "../../examples/webgpu_tsl_vfx_tornado.rs";
 ProceduralTexture, webgpu_procedural_texture, "../../examples/webgpu_procedural_texture.rs";
 PostprocessingSobel, webgpu_postprocessing_sobel, "../../examples/webgpu_postprocessing_sobel.rs";
 PostprocessingFxaa, webgpu_postprocessing_fxaa, "../../examples/webgpu_postprocessing_fxaa.rs";
@@ -252,14 +306,18 @@ PostprocessingTransition, webgpu_postprocessing_transition, "../../examples/webg
 TslRagingSea, webgpu_tsl_raging_sea, "../../examples/webgpu_tsl_raging_sea.rs";
 TslAngularSlicing, webgpu_tsl_angular_slicing, "../../examples/webgpu_tsl_angular_slicing.rs";
 Textures2dArrayCompressed, webgpu_textures_2d_array_compressed, "../../examples/webgpu_textures_2d-array_compressed.rs", "webgpu_textures_2d-array_compressed";
+Textures2dArray, webgpu_textures_2d_array, "../../examples/webgpu_textures_2d-array.rs", "webgpu_textures_2d-array";
+ComputeTexture3d, webgpu_compute_texture_3d, "../../examples/webgpu_compute_texture_3d.rs";
 ComputeTexture, webgpu_compute_texture, "../../examples/webgpu_compute_texture.rs";
 VolumePerlin, webgpu_volume_perlin, "../../examples/webgpu_volume_perlin.rs";
+VolumeCloud, webgpu_volume_cloud, "../../examples/webgpu_volume_cloud.rs";
 ShadowmapVsm, webgpu_shadowmap_vsm, "../../examples/webgpu_shadowmap_vsm.rs";
 ShadowmapPointlight, webgpu_shadowmap_pointlight, "../../examples/webgpu_shadowmap_pointlight.rs";
 StructDrawindirect, webgpu_struct_drawindirect, "../../examples/webgpu_struct_drawindirect.rs";
 Particles, webgpu_particles, "../../examples/webgpu_particles.rs";
 Clearcoat, webgpu_clearcoat, "../../examples/webgpu_clearcoat.rs";
 ModifierCurve, webgpu_modifier_curve, "../../examples/webgpu_modifier_curve.rs";
+CentroidSampling, webgpu_centroid_sampling, "../../examples/webgpu_centroid_sampling.rs";
 CameraArray, webgpu_camera_array, "../../examples/webgpu_camera_array.rs";
 Sprites, webgpu_sprites, "../../examples/webgpu_sprites.rs";
 InstanceSprites, webgpu_instance_sprites, "../../examples/webgpu_instance_sprites.rs";
@@ -280,18 +338,52 @@ TexturesPartialupdate, webgpu_textures_partialupdate, "../../examples/webgpu_tex
 Layers, webgpu_layers, "../../examples/webgpu_layers.rs";
 LoaderGltfDiffuseRoughness, webgpu_loader_gltf_diffuse_roughness, "../../examples/webgpu_loader_gltf_diffuse_roughness.rs";
 CubemapMix, webgpu_cubemap_mix, "../../examples/webgpu_cubemap_mix.rs";
+CubemapAdjustments, webgpu_cubemap_adjustments, "../../examples/webgpu_cubemap_adjustments.rs";
 Mirror, webgpu_mirror, "../../examples/webgpu_mirror.rs";
+Sculpt, webgpu_sculpt, "../../examples/webgpu_sculpt.rs";
+GaussianSplat, webgpu_gaussian_splat, "../../examples/webgpu_gaussian_splat.rs";
+MaterialsSss, webgpu_materials_sss, "../../examples/webgpu_materials_sss.rs";
+MaterialsRetroreflection, webgpu_materials_retroreflection, "../../examples/webgpu_materials_retroreflection.rs";
+LightsClustered, webgpu_lights_clustered, "../../examples/webgpu_lights_clustered.rs";
+Lensflares, webgpu_lensflares, "../../examples/webgpu_lensflares.rs";
+GeometryLoft, webgpu_geometry_loft, "../../examples/webgpu_geometry_loft.rs";
+AnimationRetargetingReadyplayer, webgpu_animation_retargeting_readyplayer, "../../examples/webgpu_animation_retargeting_readyplayer.rs";
+VolumeCaustics, webgpu_volume_caustics, "../../examples/webgpu_volume_caustics.rs";
+Caustics, webgpu_caustics, "../../examples/webgpu_caustics.rs";
+AnimationRetargeting, webgpu_animation_retargeting, "../../examples/webgpu_animation_retargeting.rs";
+GeneratorBuilding, webgpu_generator_building, "../../examples/webgpu_generator_building.rs";
+SkinningInstancing, webgpu_skinning_instancing, "../../examples/webgpu_skinning_instancing.rs";
+CubemapDynamic, webgpu_cubemap_dynamic, "../../examples/webgpu_cubemap_dynamic.rs";
+CustomFogScattering, webgpu_custom_fog_scattering, "../../examples/webgpu_custom_fog_scattering.rs";
+TslWood, webgpu_tsl_wood, "../../examples/webgpu_tsl_wood.rs";
+ComputeWater, webgpu_compute_water, "../../examples/webgpu_compute_water.rs";
+LightprobesComplex, webgpu_lightprobes_complex, "../../examples/webgpu_lightprobes_complex.rs";
+Lightprobes, webgpu_lightprobes, "../../examples/webgpu_lightprobes.rs";
+TslProceduralTerrain, webgpu_tsl_procedural_terrain, "../../examples/webgpu_tsl_procedural_terrain.rs";
+LightsSunlight, webgpu_lights_sunlight, "../../examples/webgpu_lights_sunlight.rs";
+LightsDynamic, webgpu_lights_dynamic, "../../examples/webgpu_lights_dynamic.rs";
+LightsIesSpotlight, webgpu_lights_ies_spotlight, "../../examples/webgpu_lights_ies_spotlight.rs";
+ComputeParticlesRain, webgpu_compute_particles_rain, "../../examples/webgpu_compute_particles_rain.rs";
+ComputeParticlesSnow, webgpu_compute_particles_snow, "../../examples/webgpu_compute_particles_snow.rs";
+PostprocessingFog, webgpu_postprocessing_fog, "../../examples/webgpu_postprocessing_fog.rs";
+ParticlesSoft, webgpu_particles_soft, "../../examples/webgpu_particles_soft.rs";
+BackdropWater, webgpu_backdrop_water, "../../examples/webgpu_backdrop_water.rs";
+Reflection, webgpu_reflection, "../../examples/webgpu_reflection.rs";
+ReflectionBlurred, webgpu_reflection_blurred, "../../examples/webgpu_reflection_blurred.rs";
+ReflectionRoughness, webgpu_reflection_roughness, "../../examples/webgpu_reflection_roughness.rs";
 TslHalftone, webgpu_tsl_halftone, "../../examples/webgpu_tsl_halftone.rs";
 TslEarth, webgpu_tsl_earth, "../../examples/webgpu_tsl_earth.rs";
 Lightprobe, webgpu_lightprobe, "../../examples/webgpu_lightprobe.rs";
 LightprobeCubecamera, webgpu_lightprobe_cubecamera, "../../examples/webgpu_lightprobe_cubecamera.rs", await;
 Sky, webgpu_sky, "../../examples/webgpu_sky.rs";
 Backdrop, webgpu_backdrop, "../../examples/webgpu_backdrop.rs";
+BackdropArea, webgpu_backdrop_area, "../../examples/webgpu_backdrop_area.rs";
 PostprocessingMotionBlur, webgpu_postprocessing_motion_blur, "../../examples/webgpu_postprocessing_motion_blur.rs";
 Portal, webgpu_portal, "../../examples/webgpu_portal.rs";
 PostprocessingTraa, webgpu_postprocessing_traa, "../../examples/webgpu_postprocessing_traa.rs";
 DisplayStereo, webgpu_display_stereo, "../../examples/webgpu_display_stereo.rs";
 Ocean, webgpu_ocean, "../../examples/webgpu_ocean.rs";
+Sandbox, webgpu_sandbox, "../../examples/webgpu_sandbox.rs";
 Water, webgpu_water, "../../examples/webgpu_water.rs";
 PostprocessingAo, webgpu_postprocessing_ao, "../../examples/webgpu_postprocessing_ao.rs";
 PostprocessingGodrays, webgpu_postprocessing_godrays, "../../examples/webgpu_postprocessing_godrays.rs";
@@ -335,10 +427,95 @@ impl Which {
     /// Keep asset checks available after installation, when the source
     /// checkout and the browser manifests may no longer exist.
     fn check_assets(self) -> Result<(), String> {
-        let assets: std::collections::BTreeMap<&str, Vec<&str>> =
-            serde_json::from_str(include_str!("viewer_assets.json"))
-                .map_err(|e| format!("invalid viewer asset list: {e}"))?;
-        let files = assets
+        if matches!(self, Self::LoaderMaterialx) {
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/materialx");
+            let files = [
+                "materials.json",
+                "tangents.bin",
+                "Images/brass_color.jpg",
+                "Images/brass_roughness.jpg",
+                "Images/brick_base_gray.jpg",
+                "Images/brick_dirt_mask.jpg",
+                "Images/brick_mask.jpg",
+                "Images/brick_normal.jpg",
+                "Images/brick_roughness.jpg",
+                "Images/brick_variation_mask.jpg",
+                "Images/wood_color.jpg",
+                "Images/wood_roughness.jpg",
+            ];
+            if files.iter().any(|file| !root.join(file).is_file()) {
+                return Err(format!(
+                    "{} requires python3 tools/prepare-materialx.py",
+                    self.name()
+                ));
+            }
+        }
+        if matches!(self, Self::MaterialsTextureHtml) {
+            let modules = three_rs::testing::three_js_dir().join("node_modules");
+            if !modules.join("puppeteer-core").is_dir()
+                || !modules.join("puppeteer").is_dir()
+                || !std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tools/html-texture.mjs")
+                    .is_file()
+                || !std::env::var_os("PATH").is_some_and(|paths| {
+                    std::env::split_paths(&paths).any(|dir| {
+                        dir.join(if cfg!(windows) { "node.exe" } else { "node" })
+                            .is_file()
+                    })
+                })
+            {
+                return Err(format!(
+                    "{} needs the source checkout, Node, Chrome and npm ci in THREE_JS_DIR",
+                    self.name()
+                ));
+            }
+        }
+        if matches!(self, Self::ComputeRasterizerIbl)
+            && !std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("target/helmet-ibl/meshlets.bin")
+                .is_file()
+        {
+            return Err(format!(
+                "{} requires node tools/prepare-rasterizer-ibl.mjs",
+                self.name()
+            ));
+        }
+        // Files outside the three.js checkout are prepared separately.
+        if matches!(self, Self::LightprobesSponza | Self::VxgiSponza) {
+            let manifest: std::collections::BTreeMap<String, String> =
+                serde_json::from_str(include_str!("../../tools/sponza.sha256.json"))
+                    .map_err(|e| e.to_string())?;
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/sponza/glTF");
+            if manifest.keys().any(|file| !root.join(file).is_file()) {
+                return Err(format!(
+                    "{} requires node tools/prepare-sponza.mjs",
+                    self.name()
+                ));
+            }
+        }
+        if matches!(self, Self::MaterialsVideo)
+            && !std::env::var_os("PATH").is_some_and(|paths| {
+                std::env::split_paths(&paths).any(|dir| {
+                    dir.join(if cfg!(windows) {
+                        "ffmpeg.exe"
+                    } else {
+                        "ffmpeg"
+                    })
+                    .is_file()
+                })
+            })
+        {
+            return Err(format!("{} needs FFmpeg on PATH", self.name()));
+        }
+        type Assets = std::collections::BTreeMap<&'static str, Vec<&'static str>>;
+        static ASSETS: std::sync::LazyLock<Result<Assets, String>> =
+            std::sync::LazyLock::new(|| {
+                serde_json::from_str(include_str!("viewer_assets.json"))
+                    .map_err(|e| format!("invalid viewer asset list: {e}"))
+            });
+        let files = ASSETS
+            .as_ref()
+            .map_err(String::clone)?
             .get(self.name())
             .ok_or_else(|| format!("no asset list for {}", self.name()))?;
         if files.is_empty() {
@@ -388,25 +565,13 @@ impl Which {
 }
 
 impl Example {
-    /// Builds the example through its own `init()`, then — if the caller has
-    /// an instance of its own — moves the renderer onto it.
-    ///
-    /// `init()` is the graded example's code verbatim, so its `Renderer` is on
-    /// an instance of its own making, with no display handle and hence no
-    /// surface support. [`Renderer::rebuilt_on`] swaps in one on the viewer's
-    /// instance, carrying over everything `init()` set; the scene holds no GPU
-    /// state yet, because every buffer and texture is uploaded lazily on the
-    /// first render.
+    /// Initialize on the display instance from the start. A scene may
+    /// have already allocated and written textures by the time init returns.
     fn build(which: Which, instance: Option<wgpu::Instance>) -> Self {
-        let mut scene = Self::build_raw(which);
-        if let Some(instance) = instance {
-            let renderer = scene
-                .renderer()
-                .rebuilt_on(instance)
-                .expect("three-rs viewer: cannot create the renderer");
-            *scene.renderer() = renderer;
+        match instance {
+            Some(instance) => Renderer::with_default_instance(instance, || Self::build_raw(which)),
+            None => Self::build_raw(which),
         }
-        scene
     }
 
     /// A window resize: the example's own `onWindowResize()`, and then the
@@ -759,10 +924,147 @@ impl ApplicationHandler for Viewer {
                 self.modifiers = (state.control_key(), state.shift_key());
             }
 
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            WindowEvent::CursorLeft { .. } => {
+                if let Some(Example::Sculpt(app)) = self.scene.as_mut() {
+                    webgpu_sculpt::pointer_leave(app);
+                }
+            }
+            WindowEvent::Focused(false) => {
+                self.dragging = None;
+                match self.scene.as_mut() {
+                    Some(Example::Sculpt(app)) => webgpu_sculpt::pointer_cancel(app),
+                    Some(Example::PostprocessingSsgiBallpool(app)) => app.pointer_down = false,
+                    _ => {}
+                }
+            }
+            WindowEvent::KeyboardInput { event, .. } => {
+                if event.state == ElementState::Pressed {
+                    if let Some(key) = event.text.as_deref() {
+                        match self.scene.as_mut() {
+                            Some(Example::Vxgi(app)) if !event.repeat => webgpu_vxgi::key(app, key),
+                            Some(Example::VxgiSponza(app)) if !event.repeat => {
+                                webgpu_vxgi_sponza::key(app, key)
+                            }
+                            Some(Example::MaterialsTextureHtml(app)) if !self.modifiers.0 => {
+                                webgpu_materials_texture_html::key(app, key)
+                            }
+                            Some(Example::LoaderMaterialx(app)) => match key {
+                                "1" => webgpu_loader_materialx::set_visibility(app, true, true),
+                                "2" => webgpu_loader_materialx::set_visibility(app, true, false),
+                                "3" => webgpu_loader_materialx::set_visibility(app, false, true),
+                                _ => {}
+                            },
+                            _ => {}
+                        }
+                    }
+                }
+                if event.state == ElementState::Pressed && !event.repeat {
+                    if let (Some(Example::Sculpt(app)), Some(key)) =
+                        (self.scene.as_mut(), event.text.as_deref())
+                    {
+                        if webgpu_sculpt::key(app, key) {
+                            return;
+                        }
+                    }
+                }
+                if let Some(scene) = self.scene.as_mut() {
+                    use three_rs::addons::controls::KeyCode as FirstPersonKey;
+                    use winit::keyboard::{KeyCode, PhysicalKey};
+                    if let PhysicalKey::Code(code) = event.physical_key {
+                        let key = match code {
+                            KeyCode::KeyW => FirstPersonKey::KeyW,
+                            KeyCode::KeyS => FirstPersonKey::KeyS,
+                            KeyCode::KeyA => FirstPersonKey::KeyA,
+                            KeyCode::KeyD => FirstPersonKey::KeyD,
+                            KeyCode::KeyR => FirstPersonKey::KeyR,
+                            KeyCode::KeyF => FirstPersonKey::KeyF,
+                            KeyCode::ArrowUp => FirstPersonKey::ArrowUp,
+                            KeyCode::ArrowDown => FirstPersonKey::ArrowDown,
+                            KeyCode::ArrowLeft => FirstPersonKey::ArrowLeft,
+                            KeyCode::ArrowRight => FirstPersonKey::ArrowRight,
+                            KeyCode::KeyQ => FirstPersonKey::KeyQ,
+                            KeyCode::KeyE => FirstPersonKey::KeyE,
+                            KeyCode::ShiftLeft => FirstPersonKey::ShiftLeft,
+                            KeyCode::ShiftRight => FirstPersonKey::ShiftRight,
+                            _ => FirstPersonKey::Other,
+                        };
+                        let down = event.state == ElementState::Pressed;
+                        match scene {
+                            Example::LightsSunlight(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::VxgiSponza(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::LightprobesSponza(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::ComputeRasterizer(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::ComputeRasterizerIbl(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::GeneratorCity(app) => {
+                                if down {
+                                    app.controls.key_down(key);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            Example::Lensflares(app) => {
+                                if down {
+                                    app.controls.key_down(key, false);
+                                } else {
+                                    app.controls.key_up(key);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                if event.state == ElementState::Released {
+                    return;
+                }
                 // Esc and the two switch keys are the viewer's; every other
                 // key the controls bind is the example's.
                 match event.logical_key.as_ref() {
+                    Key::Character("h" | "H")
+                        if !event.repeat && matches!(self.scene, Some(Example::Hdr(_))) =>
+                    {
+                        if let Some(Example::Hdr(app)) = self.scene.as_mut() {
+                            webgpu_hdr::toggle_highlights(app);
+                        }
+                    }
+                    Key::Character("h" | "H")
+                        if !event.repeat
+                            && matches!(self.scene, Some(Example::AnimationRetargeting(_))) =>
+                    {
+                        if let Some(Example::AnimationRetargeting(app)) = self.scene.as_mut() {
+                            let mut helpers = app.helpers.borrow_mut();
+                            helpers.visible = !helpers.visible;
+                        }
+                    }
                     Key::Named(NamedKey::Escape) => event_loop.exit(),
                     Key::Character("[") => self.switch(self.which.previous()),
                     Key::Character("]") => self.switch(self.which.next()),
@@ -808,6 +1110,145 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                match scene {
+                    Example::Lensflares(app) => {
+                        if pressed {
+                            app.controls.pointer_down(event.button);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::VxgiSponza(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::LightprobesSponza(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::ComputeRasterizer(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::ComputeRasterizerIbl(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::Sculpt(app) if button == MouseButton::Left => {
+                        let (x, y) = self.cursor;
+                        if pressed {
+                            webgpu_sculpt::pointer_down(app, x, y);
+                        } else {
+                            webgpu_sculpt::pointer_up(app, x, y);
+                        }
+                    }
+                    Example::MaterialsTextureHtml(app)
+                        if button == MouseButton::Left && pressed =>
+                    {
+                        webgpu_materials_texture_html::pointer(
+                            app,
+                            self.cursor.0,
+                            self.cursor.1,
+                            true,
+                        )
+                    }
+                    Example::GaussianSplat(app) if button == MouseButton::Left => {
+                        let (x, y) = self.cursor;
+                        if pressed {
+                            webgpu_gaussian_splat::pointer_down(app, x, y)
+                        } else {
+                            webgpu_gaussian_splat::pointer_up(app, x, y)
+                        }
+                    }
+                    Example::PostprocessingSsgiBallpool(app) if button == MouseButton::Left => {
+                        app.pointer_down = pressed
+                    }
+                    Example::GeneratorCity(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::LightsSunlight(app) => {
+                        if pressed {
+                            app.controls
+                                .pointer_down(event.button, event.client_x, event.client_y);
+                        } else {
+                            app.controls.pointer_up(event.button);
+                        }
+                    }
+                    Example::VolumeFire(app) if button == MouseButton::Left => {
+                        if pressed {
+                            webgpu_volume_fire::pointer_down(app, self.cursor.0, self.cursor.1);
+                        } else {
+                            webgpu_volume_fire::pointer_up(app);
+                        }
+                    }
+                    Example::ComputeWater(app) if button == MouseButton::Left => {
+                        if pressed {
+                            webgpu_compute_water::pointer_move(app, self.cursor.0, self.cursor.1);
+                            webgpu_compute_water::pointer_down(app);
+                        } else {
+                            webgpu_compute_water::pointer_up(app);
+                        }
+                    }
+                    Example::TslProceduralTerrain(app) if button == MouseButton::Left => {
+                        if pressed {
+                            webgpu_tsl_procedural_terrain::pointer_down(app);
+                        } else {
+                            webgpu_tsl_procedural_terrain::pointer_up(app);
+                        }
+                    }
+                    _ => {}
+                }
+                if let (Example::ShadowmapProgressive(app), MouseButton::Left) =
+                    (&mut *scene, button)
+                {
+                    let transform = TransformPointerEvent {
+                        pointer_type: PointerType::Mouse,
+                        button: 0,
+                        x: self.cursor.0,
+                        y: self.cursor.1,
+                    };
+                    if pressed {
+                        webgpu_shadowmap_progressive::pointer_down(app, &transform);
+                    } else {
+                        webgpu_shadowmap_progressive::pointer_up(app, &transform);
+                    }
+                }
+                if let (Example::TslComputeAttractorsParticles(app), MouseButton::Left) =
+                    (&mut *scene, button)
+                {
+                    let transform = TransformPointerEvent {
+                        pointer_type: PointerType::Mouse,
+                        button: 0,
+                        x: self.cursor.0,
+                        y: self.cursor.1,
+                    };
+                    if pressed {
+                        webgpu_tsl_compute_attractors_particles::pointer_down(app, &transform);
+                    } else {
+                        webgpu_tsl_compute_attractors_particles::pointer_up(app, &transform);
+                    }
+                }
                 if let Some((controls, mut camera)) = scene.controls_and_camera() {
                     if pressed {
                         controls.pointer_down(&mut camera, &event);
@@ -823,6 +1264,102 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                if let Some(gpu) = &self.gpu {
+                    let (x, y) = self.cursor;
+                    let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
+                    match scene {
+                        Example::VxgiSponza(app) => app.controls.pointer_move(x, y),
+                        Example::LightprobesSponza(app) => app.controls.pointer_move(x, y),
+                        Example::ComputeRasterizer(app) => app.controls.pointer_move(x, y),
+                        Example::ComputeRasterizerIbl(app) => app.controls.pointer_move(x, y),
+                        Example::GeneratorCity(app) => app.controls.pointer_move(x, y),
+                        Example::Lensflares(app) => app.controls.pointer_move(x, y),
+                        Example::LightsSunlight(app) => app.controls.pointer_move(x, y),
+                        Example::MaterialsVideo(app) => {
+                            webgpu_materials_video::pointer_move(app, x, y)
+                        }
+                        Example::CameraLogarithmicdepthbuffer(app) => {
+                            if self.dragging == Some(MouseButton::Left) {
+                                webgpu_camera_logarithmicdepthbuffer::set_split(app, x / w.max(1.));
+                            } else {
+                                webgpu_camera_logarithmicdepthbuffer::pointer_move(app, x, y);
+                            }
+                        }
+                        Example::ComputeParticlesFluid(app) => {
+                            webgpu_compute_particles_fluid::pointer_move(app, x, y)
+                        }
+                        Example::PostprocessingSsgiBallpool(app) => {
+                            webgpu_postprocessing_ssgi_ballpool::pointer_move(
+                                app,
+                                2. * x / w - 1.,
+                                1. - 2. * y / h,
+                            )
+                        }
+                        Example::Sculpt(app) => {
+                            webgpu_sculpt::pointer_move(app, x, y, self.dragging.is_some())
+                        }
+                        Example::MaterialsTextureHtml(app) => {
+                            webgpu_materials_texture_html::pointer(app, x, y, false)
+                        }
+                        Example::Hdr(app) => webgpu_hdr::pointer_move(app, x, y),
+                        Example::ComputeWater(app) => webgpu_compute_water::pointer_move(app, x, y),
+                        Example::TslProceduralTerrain(app) => {
+                            webgpu_tsl_procedural_terrain::pointer_move(app, x, y, w, h)
+                        }
+                        Example::TslVfxLinkedparticles(app) => {
+                            webgpu_tsl_vfx_linkedparticles::pointer_move(app, x, y, w, h)
+                        }
+                        Example::ComputeReduce(app) => {
+                            webgpu_compute_reduce::pointer_move(app, x, y)
+                        }
+                        _ => {}
+                    }
+                }
+                if let (None, Some(gpu)) = (self.dragging, &self.gpu) {
+                    let (x, y) = self.cursor;
+                    let (w, h) = (f64::from(gpu.size.0), f64::from(gpu.size.1));
+                    match scene {
+                        Example::ComputeGeometry(app) => {
+                            webgpu_compute_geometry::pointer_move(app, x, y, w, h)
+                        }
+                        Example::ComputeBirds(app) => webgpu_compute_birds::pointer_move(app, x, y),
+                        Example::ComputeParticles(app) => {
+                            webgpu_compute_particles::pointer_move(app, x, y, w, h)
+                        }
+                        Example::LinesFatRaycasting(app) => {
+                            webgpu_lines_fat_raycasting::pointer_move(app, x, y, w, h)
+                        }
+                        Example::PostprocessingOutline(app) => {
+                            webgpu_postprocessing_outline::pointer_move(app, x, y, w, h)
+                        }
+                        _ => {}
+                    }
+                }
+                if let Example::VolumeFire(app) = scene {
+                    webgpu_volume_fire::pointer_move(app, self.cursor.0, self.cursor.1);
+                }
+                if let Example::ShadowmapProgressive(app) = scene {
+                    webgpu_shadowmap_progressive::pointer_move(
+                        app,
+                        &TransformPointerEvent {
+                            pointer_type: PointerType::Mouse,
+                            button: -1,
+                            x: self.cursor.0,
+                            y: self.cursor.1,
+                        },
+                    );
+                }
+                if let Example::TslComputeAttractorsParticles(app) = scene {
+                    webgpu_tsl_compute_attractors_particles::pointer_move(
+                        app,
+                        &TransformPointerEvent {
+                            pointer_type: PointerType::Mouse,
+                            button: -1,
+                            x: self.cursor.0,
+                            y: self.cursor.1,
+                        },
+                    );
+                }
                 if let Some((controls, mut camera)) = scene.controls_and_camera() {
                     controls.pointer_move(&mut camera, &event);
                 }
@@ -847,6 +1384,17 @@ impl ApplicationHandler for Viewer {
                 let Some(scene) = self.scene.as_mut() else {
                     return;
                 };
+                if let Example::CameraLogarithmicdepthbuffer(app) = scene {
+                    webgpu_camera_logarithmicdepthbuffer::wheel(app, delta_y);
+                }
+                if let Example::LoaderTextureKtx2(app) = scene {
+                    let pixels = if matches!(event.delta_mode, WheelDelta::Line) {
+                        event.delta_y * 24.
+                    } else {
+                        event.delta_y
+                    };
+                    webgpu_loader_texture_ktx2::scroll_by(app, pixels.round() as i32);
+                }
                 if let Some((controls, mut camera)) = scene.controls_and_camera() {
                     controls.wheel(&mut camera, &event);
                 }
@@ -1339,6 +1887,24 @@ mod asset_tests {
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::Path;
 
+    #[test]
+    fn viewer_instance_keeps_the_cloud_computed_during_init() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: three_rs::BACKENDS,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        three_rs::testing::pin_time(Some(0.));
+        let mut scene = Example::build(Which::ComputeTexture3d, Some(instance));
+        assert_eq!(scene.renderer().info().compute.calls, 1);
+        three_rs::testing::pin_time(Some(500.));
+        scene.animate();
+        assert_eq!(scene.renderer().info().compute.calls, 2);
+        assert_eq!(scene.renderer().node_frame().time, 0.5);
+        let (w, h, pixels) = scene.renderer().read_canvas_pixels().unwrap();
+        assert_eq!((w, h, pixels.len()), (800, 500, 800 * 500 * 4));
+        three_rs::testing::pin_time(Some(0.));
+    }
+
     fn web_assets(name: &str) -> Option<Vec<String>> {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("web/manifests")
@@ -1378,6 +1944,58 @@ mod asset_tests {
         let three = three_rs::testing::three_js_dir();
         let mut assets = BTreeMap::new();
         for which in Which::ALL {
+            if matches!(which, Which::LightprobesSponza | Which::VxgiSponza) {
+                // Every asset comes from the pinned Khronos manifest.
+                assets.insert(which.name(), Vec::<String>::new());
+                continue;
+            }
+            if matches!(which, Which::ComputeRasterizerIbl) {
+                // The meshlet stream is generated outside the upstream checkout.
+                let mut files = [
+                    "DamagedHelmet.bin",
+                    "DamagedHelmet.gltf",
+                    "Default_AO.jpg",
+                    "Default_albedo.jpg",
+                    "Default_emissive.jpg",
+                    "Default_metalRoughness.jpg",
+                    "Default_normal.jpg",
+                ]
+                .map(|name| format!("examples/models/gltf/DamagedHelmet/glTF/{name}"))
+                .to_vec();
+                files.push(
+                    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg".to_owned(),
+                );
+                assets.insert(which.name(), files);
+                continue;
+            }
+            if matches!(which, Which::LoaderMaterialx) {
+                assets.insert(
+                    which.name(),
+                    [
+                        "materialx/resources/Images/grid.png",
+                        "models/gltf/ShaderBall.glb",
+                        "textures/brick_bump.jpg",
+                        "textures/brick_diffuse.jpg",
+                        "textures/brick_roughness.jpg",
+                        "textures/equirectangular/san_giuseppe_bridge_2k.hdr",
+                    ]
+                    .map(|f| format!("examples/{f}"))
+                    .to_vec(),
+                );
+                continue;
+            }
+            if matches!(which, Which::MaterialsTextureHtml) {
+                assets.insert(
+                    which.name(),
+                    [
+                        "textures/758px-Canestra_di_frutta_(Caravaggio).jpg",
+                        "webgpu_materials_texture_html.html",
+                    ]
+                    .map(|f| format!("examples/{f}"))
+                    .to_vec(),
+                );
+                continue;
+            }
             let files = web_assets(which.name()).unwrap_or_else(|| {
                 three_rs::io::start_recording();
                 let _scene = Example::build_raw(which);

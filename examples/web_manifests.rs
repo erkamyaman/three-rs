@@ -40,6 +40,24 @@ mod webgpu_instance_mesh;
 #[path = "webgpu_materials_basic.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_basic;
+#[path = "webgpu_materials_displacementmap.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_displacementmap;
+#[path = "webgpu_materials_envmaps_groundprojected.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_envmaps_groundprojected;
+#[path = "webgpu_materials_lightmap.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_lightmap;
+#[path = "webgpu_parallax_uv.rs"]
+#[allow(dead_code)]
+mod webgpu_parallax_uv;
+#[path = "webgpu_tonemapping.rs"]
+#[allow(dead_code)]
+mod webgpu_tonemapping;
+#[path = "webgpu_volume_cloud.rs"]
+#[allow(dead_code)]
+mod webgpu_volume_cloud;
 
 #[path = "webgpu_rtt.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -52,14 +70,26 @@ mod webgpu_lights_phong;
 #[path = "webgpu_morphtargets.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_morphtargets;
+#[path = "webgpu_morphtargets_face.rs"]
+#[allow(dead_code)]
+mod webgpu_morphtargets_face;
 
+#[path = "webgpu_shadow_contact.rs"]
+#[allow(dead_code)]
+mod webgpu_shadow_contact;
 #[path = "webgpu_shadowmap.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_shadowmap;
+#[path = "webgpu_shadowmap_csm.rs"]
+#[allow(dead_code)]
+mod webgpu_shadowmap_csm;
 
 #[path = "webgpu_lights_physical.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_lights_physical;
+#[path = "webgpu_lights_spotlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_spotlight;
 
 #[path = "webgpu_postprocessing_masking.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -85,9 +115,15 @@ mod webgpu_postprocessing_radial_blur;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials;
 
+#[path = "webgpu_postprocessing_ao.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_ao;
 #[path = "webgpu_postprocessing_ssaa.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_postprocessing_ssaa;
+#[path = "webgpu_postprocessing_sss.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_sss;
 
 #[path = "webgpu_pmrem_cubemap.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -97,6 +133,9 @@ mod webgpu_pmrem_cubemap;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_postprocessing_bloom_selective;
 
+#[path = "webgpu_compute_geometry.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_geometry;
 #[path = "webgpu_compute_points.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_compute_points;
@@ -108,6 +147,9 @@ mod webgpu_lines_fat;
 #[path = "webgpu_lines_fat_raycasting.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_lines_fat_raycasting;
+#[path = "webgpu_lines_fat_wireframe.rs"]
+#[allow(dead_code)]
+mod webgpu_lines_fat_wireframe;
 
 #[path = "webgpu_pmrem_test.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -191,6 +233,9 @@ mod webgpu_loader_gltf;
 #[path = "webgpu_mrt.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_mrt;
+#[path = "webgpu_mrt_mask.rs"]
+#[allow(dead_code)]
+mod webgpu_mrt_mask;
 
 #[path = "webgpu_custom_fog_background.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -208,6 +253,9 @@ mod webgpu_deferred;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_loader_gltf_anisotropy;
 
+#[path = "webgpu_loader_gltf_dispersion.rs"]
+#[allow(dead_code)]
+mod webgpu_loader_gltf_dispersion;
 #[path = "webgpu_loader_gltf_iridescence.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_loader_gltf_iridescence;
@@ -218,9 +266,15 @@ mod webgpu_loader_gltf_transmission;
 #[path = "webgpu_compute_texture.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_compute_texture;
+#[path = "webgpu_compute_texture_3d.rs"]
+#[allow(dead_code)] // only `init()` is called here
+mod webgpu_compute_texture_3d;
 #[path = "webgpu_materials_texture_manualmipmap.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_texture_manualmipmap;
+#[path = "webgpu_textures_2d-array.rs"]
+#[allow(dead_code)]
+mod webgpu_textures_2d_array;
 #[path = "webgpu_textures_2d-array_compressed.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_textures_2d_array_compressed;
@@ -233,6 +287,9 @@ mod webgpu_tsl_raging_sea;
 #[path = "webgpu_tsl_vfx_flames.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_tsl_vfx_flames;
+#[path = "webgpu_tsl_vfx_tornado.rs"]
+#[allow(dead_code)] // only `init()` is called here
+mod webgpu_tsl_vfx_tornado;
 
 #[path = "webgpu_shadowmap_vsm.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -248,30 +305,93 @@ mod webgpu_shadowmap_pointlight;
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_struct_drawindirect;
 
+#[path = "webgpu_animation_retargeting.rs"]
+#[allow(dead_code)]
+mod webgpu_animation_retargeting;
+#[path = "webgpu_animation_retargeting_readyplayer.rs"]
+#[allow(dead_code)]
+mod webgpu_animation_retargeting_readyplayer;
+#[path = "webgpu_backdrop_water.rs"]
+#[allow(dead_code)]
+mod webgpu_backdrop_water;
 #[path = "webgpu_camera_array.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_camera_array;
+#[path = "webgpu_caustics.rs"]
+#[allow(dead_code)]
+mod webgpu_caustics;
 #[path = "webgpu_clearcoat.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_clearcoat;
+#[path = "webgpu_compute_particles_rain.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles_rain;
+#[path = "webgpu_compute_particles_snow.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_particles_snow;
+#[path = "webgpu_compute_water.rs"]
+#[allow(dead_code)]
+mod webgpu_compute_water;
+#[path = "webgpu_cubemap_dynamic.rs"]
+#[allow(dead_code)]
+mod webgpu_cubemap_dynamic;
+#[path = "webgpu_custom_fog_scattering.rs"]
+#[allow(dead_code)]
+mod webgpu_custom_fog_scattering;
 #[path = "webgpu_equirectangular.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_equirectangular;
 #[path = "webgpu_fog_height.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_fog_height;
+#[path = "webgpu_gaussian_splat.rs"]
+#[allow(dead_code)]
+mod webgpu_gaussian_splat;
+#[path = "webgpu_generator_building.rs"]
+#[allow(dead_code)]
+mod webgpu_generator_building;
+#[path = "webgpu_geometry_loft.rs"]
+#[allow(dead_code)]
+mod webgpu_geometry_loft;
 #[path = "webgpu_instance_points.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_instance_points;
 #[path = "webgpu_layers.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_layers;
+#[path = "webgpu_lensflares.rs"]
+#[allow(dead_code)]
+mod webgpu_lensflares;
+#[path = "webgpu_lightprobes.rs"]
+#[allow(dead_code)]
+mod webgpu_lightprobes;
+#[path = "webgpu_lightprobes_complex.rs"]
+#[allow(dead_code)]
+mod webgpu_lightprobes_complex;
+#[path = "webgpu_lights_clustered.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_clustered;
+#[path = "webgpu_lights_dynamic.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_dynamic;
+#[path = "webgpu_lights_ies_spotlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_ies_spotlight;
 #[path = "webgpu_lights_selective.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_lights_selective;
+#[path = "webgpu_lights_sunlight.rs"]
+#[allow(dead_code)]
+mod webgpu_lights_sunlight;
 #[path = "webgpu_loader_gltf_compressed.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_loader_gltf_compressed;
+#[path = "webgpu_materials_retroreflection.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_retroreflection;
+#[path = "webgpu_materials_sss.rs"]
+#[allow(dead_code)]
+mod webgpu_materials_sss;
 #[path = "webgpu_materials_toon.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_materials_toon;
@@ -293,9 +413,33 @@ mod webgpu_occlusion;
 #[path = "webgpu_particles.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_particles;
+#[path = "webgpu_particles_soft.rs"]
+#[allow(dead_code)]
+mod webgpu_particles_soft;
+#[path = "webgpu_postprocessing_fog.rs"]
+#[allow(dead_code)]
+mod webgpu_postprocessing_fog;
+#[path = "webgpu_reflection.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection;
+#[path = "webgpu_reflection_blurred.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection_blurred;
+#[path = "webgpu_reflection_roughness.rs"]
+#[allow(dead_code)]
+mod webgpu_reflection_roughness;
+#[path = "webgpu_sculpt.rs"]
+#[allow(dead_code)]
+mod webgpu_sculpt;
+#[path = "webgpu_shadowmap_array.rs"]
+#[allow(dead_code)]
+mod webgpu_shadowmap_array;
 #[path = "webgpu_shadowmap_opacity.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_shadowmap_opacity;
+#[path = "webgpu_skinning_instancing.rs"]
+#[allow(dead_code)]
+mod webgpu_skinning_instancing;
 #[path = "webgpu_texturegather.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_texturegather;
@@ -305,6 +449,15 @@ mod webgpu_texturegrad;
 #[path = "webgpu_textures_partialupdate.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_textures_partialupdate;
+#[path = "webgpu_tsl_procedural_terrain.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_procedural_terrain;
+#[path = "webgpu_tsl_wood.rs"]
+#[allow(dead_code)]
+mod webgpu_tsl_wood;
+#[path = "webgpu_volume_caustics.rs"]
+#[allow(dead_code)]
+mod webgpu_volume_caustics;
 
 #[path = "webgpu_loader_gltf_diffuse_roughness.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -313,12 +466,18 @@ mod webgpu_loader_gltf_diffuse_roughness;
 #[path = "webgpu_backdrop.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_backdrop;
+#[path = "webgpu_backdrop_area.rs"]
+#[allow(dead_code)]
+mod webgpu_backdrop_area;
 #[path = "webgpu_clipping.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_clipping;
 #[path = "webgpu_clipping_stencil.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_clipping_stencil;
+#[path = "webgpu_cubemap_adjustments.rs"]
+#[allow(dead_code)]
+mod webgpu_cubemap_adjustments;
 #[path = "webgpu_cubemap_mix.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_cubemap_mix;
@@ -361,6 +520,9 @@ mod webgpu_postprocessing_outline;
 #[path = "webgpu_postprocessing_ssr.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_postprocessing_ssr;
+#[path = "webgpu_sandbox.rs"]
+#[allow(dead_code)]
+mod webgpu_sandbox;
 #[path = "webgpu_sky.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_sky;
@@ -370,6 +532,9 @@ mod webgpu_tsl_earth;
 #[path = "webgpu_tsl_halftone.rs"]
 #[allow(dead_code)] // only `init()` is called here
 mod webgpu_tsl_halftone;
+#[path = "webgpu_water.rs"]
+#[allow(dead_code)]
+mod webgpu_water;
 
 #[path = "webgpu_instance_sprites.rs"]
 #[allow(dead_code)] // only `init()` is called here
@@ -635,6 +800,152 @@ const GRADED: &[(&str, fn())] = &[
         drop(webgpu_materials_transmission::init())
     }),
     ("webgpu_portal", || drop(webgpu_portal::init())),
+    ("webgpu_lines_fat_wireframe", || {
+        drop(webgpu_lines_fat_wireframe::init())
+    }),
+    ("webgpu_textures_2d-array", || {
+        drop(webgpu_textures_2d_array::init())
+    }),
+    ("webgpu_loader_gltf_dispersion", || {
+        drop(webgpu_loader_gltf_dispersion::init())
+    }),
+    ("webgpu_materials_lightmap", || {
+        drop(webgpu_materials_lightmap::init())
+    }),
+    ("webgpu_materials_displacementmap", || {
+        drop(webgpu_materials_displacementmap::init())
+    }),
+    ("webgpu_parallax_uv", || drop(webgpu_parallax_uv::init())),
+    ("webgpu_morphtargets_face", || {
+        drop(webgpu_morphtargets_face::init())
+    }),
+    ("webgpu_tonemapping", || drop(webgpu_tonemapping::init())),
+    ("webgpu_volume_cloud", || drop(webgpu_volume_cloud::init())),
+    ("webgpu_materials_envmaps_groundprojected", || {
+        drop(webgpu_materials_envmaps_groundprojected::init())
+    }),
+    ("webgpu_mrt_mask", || drop(webgpu_mrt_mask::init())),
+    ("webgpu_water", || drop(webgpu_water::init())),
+    ("webgpu_postprocessing_ao", || {
+        drop(webgpu_postprocessing_ao::init())
+    }),
+    ("webgpu_postprocessing_sss", || {
+        drop(webgpu_postprocessing_sss::init())
+    }),
+    ("webgpu_sandbox", || drop(webgpu_sandbox::init())),
+    (
+        "webgpu_backdrop_area",
+        || drop(webgpu_backdrop_area::init()),
+    ),
+    ("webgpu_cubemap_adjustments", || {
+        drop(webgpu_cubemap_adjustments::init())
+    }),
+    ("webgpu_compute_geometry", || {
+        drop(webgpu_compute_geometry::init())
+    }),
+    ("webgpu_tsl_vfx_tornado", || {
+        drop(webgpu_tsl_vfx_tornado::init())
+    }),
+    ("webgpu_compute_texture_3d", || {
+        drop(webgpu_compute_texture_3d::init())
+    }),
+    ("webgpu_shadow_contact", || {
+        drop(webgpu_shadow_contact::init())
+    }),
+    ("webgpu_lights_spotlight", || {
+        drop(webgpu_lights_spotlight::init())
+    }),
+    ("webgpu_reflection_roughness", || {
+        drop(webgpu_reflection_roughness::init())
+    }),
+    ("webgpu_reflection_blurred", || {
+        drop(webgpu_reflection_blurred::init())
+    }),
+    (
+        "webgpu_shadowmap_csm",
+        || drop(webgpu_shadowmap_csm::init()),
+    ),
+    ("webgpu_reflection", || drop(webgpu_reflection::init())),
+    ("webgpu_shadowmap_array", || {
+        drop(webgpu_shadowmap_array::init())
+    }),
+    ("webgpu_backdrop_water", || {
+        drop(webgpu_backdrop_water::init())
+    }),
+    ("webgpu_particles_soft", || {
+        drop(webgpu_particles_soft::init())
+    }),
+    ("webgpu_postprocessing_fog", || {
+        drop(webgpu_postprocessing_fog::init())
+    }),
+    ("webgpu_compute_particles_snow", || {
+        drop(webgpu_compute_particles_snow::init())
+    }),
+    ("webgpu_compute_particles_rain", || {
+        drop(webgpu_compute_particles_rain::init())
+    }),
+    ("webgpu_lights_dynamic", || {
+        drop(webgpu_lights_dynamic::init())
+    }),
+    ("webgpu_lights_ies_spotlight", || {
+        drop(webgpu_lights_ies_spotlight::init())
+    }),
+    ("webgpu_lights_sunlight", || {
+        drop(webgpu_lights_sunlight::init())
+    }),
+    ("webgpu_tsl_procedural_terrain", || {
+        drop(webgpu_tsl_procedural_terrain::init())
+    }),
+    ("webgpu_lightprobes", || drop(webgpu_lightprobes::init())),
+    ("webgpu_lightprobes_complex", || {
+        drop(webgpu_lightprobes_complex::init())
+    }),
+    (
+        "webgpu_compute_water",
+        || drop(webgpu_compute_water::init()),
+    ),
+    ("webgpu_tsl_wood", || drop(webgpu_tsl_wood::init())),
+    ("webgpu_custom_fog_scattering", || {
+        drop(webgpu_custom_fog_scattering::init())
+    }),
+    ("webgpu_cubemap_dynamic", || {
+        drop(webgpu_cubemap_dynamic::init())
+    }),
+    ("webgpu_skinning_instancing", || {
+        drop(webgpu_skinning_instancing::init())
+    }),
+    ("webgpu_generator_building", || {
+        drop(webgpu_generator_building::init())
+    }),
+    ("webgpu_animation_retargeting", || {
+        drop(webgpu_animation_retargeting::init())
+    }),
+    ("webgpu_caustics", || drop(webgpu_caustics::init())),
+    ("webgpu_volume_caustics", || {
+        drop(webgpu_volume_caustics::init())
+    }),
+    ("webgpu_animation_retargeting_readyplayer", || {
+        drop(webgpu_animation_retargeting_readyplayer::init())
+    }),
+    (
+        "webgpu_geometry_loft",
+        || drop(webgpu_geometry_loft::init()),
+    ),
+    ("webgpu_lensflares", || drop(webgpu_lensflares::init())),
+    ("webgpu_lights_clustered", || {
+        drop(webgpu_lights_clustered::init())
+    }),
+    ("webgpu_materials_retroreflection", || {
+        drop(webgpu_materials_retroreflection::init())
+    }),
+    (
+        "webgpu_materials_sss",
+        || drop(webgpu_materials_sss::init()),
+    ),
+    ("webgpu_gaussian_splat", || {
+        drop(webgpu_gaussian_splat::init())
+    }),
+    ("webgpu_sculpt", || drop(webgpu_sculpt::init())),
 ];
 
 /// Where the committed manifests live, one `<example>.json` each.
@@ -687,14 +998,37 @@ fn render(assets: &[String]) -> String {
     out
 }
 
+/// With no filters retain the full CI inventory. Validate every name
+/// before opening a device or rewriting any manifest.
+fn select(args: impl IntoIterator<Item = String>) -> Result<(bool, BTreeSet<String>), String> {
+    let mut check = false;
+    let mut names = BTreeSet::new();
+    for arg in args {
+        if arg == "--check" {
+            check = true;
+        } else if GRADED.iter().any(|(name, _)| *name == arg) {
+            names.insert(arg);
+        } else {
+            return Err(format!("unknown graded scene or option: {arg}"));
+        }
+    }
+    Ok((check, names))
+}
+
 fn main() {
-    let check = std::env::args().any(|arg| arg == "--check");
+    let (check, names) = select(std::env::args().skip(1)).unwrap_or_else(|error| {
+        eprintln!("web_manifests: {error}");
+        std::process::exit(2)
+    });
     let dir = manifests_dir();
     std::fs::create_dir_all(&dir).expect("web_manifests: cannot create web/manifests");
 
     let mut stale = Vec::new();
 
     for (name, init) in GRADED {
+        if !names.is_empty() && !names.contains(*name) {
+            continue;
+        }
         let assets = record(name, *init);
         let rendered = render(&assets);
         let path = dir.join(format!("{name}.json"));
@@ -732,6 +1066,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selected_scenes_are_validated_before_writing() {
+        assert_eq!(select([]).unwrap(), (false, BTreeSet::new()));
+        let scene = GRADED[0].0.to_owned();
+        let args = [scene.clone(), "--check".into(), scene.clone()];
+        assert_eq!(
+            select(args).unwrap(),
+            (true, BTreeSet::from([scene.clone()]))
+        );
+        assert!(select([scene, "webgpu_typo".into()]).is_err());
+    }
 
     /// The README's "Examples graded green" table, by name — the same source
     /// of truth `examples/gallery.rs` parses, read the same way.

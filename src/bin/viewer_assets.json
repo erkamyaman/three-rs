@@ -1,8 +1,34 @@
 {
+  "webgpu_animation_retargeting": [
+    "examples/models/gltf/Michelle.glb",
+    "examples/models/gltf/Soldier.glb"
+  ],
+  "webgpu_animation_retargeting_readyplayer": [
+    "examples/models/fbx/mixamo.fbx",
+    "examples/models/gltf/readyplayer.me.glb"
+  ],
   "webgpu_backdrop": [
     "examples/models/gltf/Michelle.glb"
   ],
+  "webgpu_backdrop_area": [
+    "examples/models/gltf/Michelle.glb"
+  ],
+  "webgpu_backdrop_water": [
+    "examples/models/gltf/Michelle.glb",
+    "examples/textures/water.jpg"
+  ],
   "webgpu_camera_array": [],
+  "webgpu_camera_logarithmicdepthbuffer": [
+    "examples/fonts/gentilis_bold.typeface.json",
+    "examples/fonts/helvetiker_regular.typeface.json"
+  ],
+  "webgpu_caustics": [
+    "examples/models/gltf/duck.glb",
+    "examples/textures/colors.png",
+    "examples/textures/hardwood2_diffuse.jpg",
+    "examples/textures/opengameart/Caustic_Free.jpg"
+  ],
+  "webgpu_centroid_sampling": [],
   "webgpu_clearcoat": [
     "examples/textures/carbon/Carbon.png",
     "examples/textures/carbon/Carbon_Normal.png",
@@ -18,8 +44,65 @@
   ],
   "webgpu_clipping": [],
   "webgpu_clipping_stencil": [],
+  "webgpu_compute_birds": [],
+  "webgpu_compute_cloth": [
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_compute_geometry": [
+    "examples/models/gltf/LeePerrySmith/LeePerrySmith.glb"
+  ],
+  "webgpu_compute_particles": [],
+  "webgpu_compute_particles_fluid": [
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_compute_particles_rain": [
+    "examples/models/json/suzanne_buffergeometry.json"
+  ],
+  "webgpu_compute_particles_snow": [],
   "webgpu_compute_points": [],
+  "webgpu_compute_rasterizer": [
+    "examples/textures/uv_grid_directx.jpg"
+  ],
+  "webgpu_compute_rasterizer_ibl": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_compute_reduce": [
+    "examples/fonts/droid/droid_sans_mono_regular.typeface.json"
+  ],
+  "webgpu_compute_sort_bitonic": [],
   "webgpu_compute_texture": [],
+  "webgpu_compute_texture_3d": [],
+  "webgpu_compute_water": [
+    "examples/models/gltf/duck.glb",
+    "examples/textures/equirectangular/blouberg_sunrise_2_1k.hdr"
+  ],
+  "webgpu_cubemap_adjustments": [
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
+    "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_AO.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_albedo.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_emissive.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
+    "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
+    "examples/textures/equirectangular/752-hdri-skies-com_1k.hdr",
+    "examples/textures/equirectangular/pedestrian_overpass_1k.hdr"
+  ],
+  "webgpu_cubemap_dynamic": [
+    "examples/textures/cube/pisaHDR/nx.hdr",
+    "examples/textures/cube/pisaHDR/ny.hdr",
+    "examples/textures/cube/pisaHDR/nz.hdr",
+    "examples/textures/cube/pisaHDR/px.hdr",
+    "examples/textures/cube/pisaHDR/py.hdr",
+    "examples/textures/cube/pisaHDR/pz.hdr",
+    "examples/textures/uv_grid_opengl.jpg"
+  ],
   "webgpu_cubemap_mix": [
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
@@ -41,6 +124,7 @@
     "examples/textures/cube/pisaHDR/py.hdr",
     "examples/textures/cube/pisaHDR/pz.hdr"
   ],
+  "webgpu_custom_fog": [],
   "webgpu_custom_fog_background": [
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
@@ -51,6 +135,7 @@
     "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
+  "webgpu_custom_fog_scattering": [],
   "webgpu_deferred": [
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
@@ -68,6 +153,15 @@
   ],
   "webgpu_fog_height": [],
   "webgpu_furnace_test": [],
+  "webgpu_gaussian_splat": [
+    "examples/models/spz/lion.v3.spz"
+  ],
+  "webgpu_generator_building": [],
+  "webgpu_generator_city": [],
+  "webgpu_geometry_loft": [],
+  "webgpu_hdr": [
+    "examples/fonts/droid/droid_sans_mono_regular.typeface.json"
+  ],
   "webgpu_instance_mesh": [
     "examples/models/json/suzanne_buffergeometry.json"
   ],
@@ -83,8 +177,15 @@
     "examples/textures/cube/SwedishRoyalCastle/py.jpg",
     "examples/textures/cube/SwedishRoyalCastle/pz.jpg"
   ],
+  "webgpu_instancing_morph": [
+    "examples/models/gltf/Horse.glb"
+  ],
   "webgpu_layers": [
     "examples/textures/sprites/blossom.png"
+  ],
+  "webgpu_lensflares": [
+    "examples/textures/lensflare/lensflare0.png",
+    "examples/textures/lensflare/lensflare3.png"
   ],
   "webgpu_lightprobe": [
     "examples/textures/cube/pisa/nx.png",
@@ -102,6 +203,17 @@
     "examples/textures/cube/pisa/py.png",
     "examples/textures/cube/pisa/pz.png"
   ],
+  "webgpu_lightprobes": [],
+  "webgpu_lightprobes_complex": [],
+  "webgpu_lightprobes_sponza": [],
+  "webgpu_lights_clustered": [],
+  "webgpu_lights_dynamic": [],
+  "webgpu_lights_ies_spotlight": [
+    "examples/ies/007cfb11e343e2f42e3b476be4ab684e.ies",
+    "examples/ies/02a7562c650498ebb301153dbbf59207.ies",
+    "examples/ies/06b4cfdc8805709e767b5e2e904be8ad.ies",
+    "examples/ies/1a936937a49c63374e6d4fbed9252b29.ies"
+  ],
   "webgpu_lights_phong": [
     "examples/textures/roughness_map.jpg",
     "examples/textures/water/Water_1_M_Normal.jpg"
@@ -115,12 +227,27 @@
     "examples/textures/planets/earth_atmos_2048.jpg",
     "examples/textures/planets/earth_specular_2048.jpg"
   ],
+  "webgpu_lights_pointlights": [
+    "examples/models/obj/walt/WaltHead.obj"
+  ],
+  "webgpu_lights_projector": [
+    "examples/models/ply/binary/Lucy100k.ply"
+  ],
+  "webgpu_lights_rectarealight": [
+    "examples/jsm/lights/RectAreaLightTexturesLib.js"
+  ],
   "webgpu_lights_selective": [
     "examples/textures/roughness_map.jpg",
     "examples/textures/water/Water_1_M_Normal.jpg"
   ],
+  "webgpu_lights_spotlight": [
+    "examples/models/ply/binary/Lucy100k.ply",
+    "examples/textures/disturb.jpg"
+  ],
+  "webgpu_lights_sunlight": [],
   "webgpu_lines_fat": [],
   "webgpu_lines_fat_raycasting": [],
+  "webgpu_lines_fat_wireframe": [],
   "webgpu_loader_gltf": [
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
@@ -141,6 +268,10 @@
   "webgpu_loader_gltf_diffuse_roughness": [
     "examples/models/gltf/DiffuseRoughnessParameterSweep.glb"
   ],
+  "webgpu_loader_gltf_dispersion": [
+    "examples/models/gltf/DispersionTest.glb",
+    "examples/textures/equirectangular/pedestrian_overpass_1k.hdr"
+  ],
   "webgpu_loader_gltf_iridescence": [
     "examples/models/gltf/IridescenceLamp.glb",
     "examples/textures/equirectangular/venice_sunset_1k.hdr"
@@ -152,6 +283,33 @@
   "webgpu_loader_gltf_transmission": [
     "examples/models/gltf/IridescentDishWithOlives.glb",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_loader_materialx": [
+    "examples/materialx/resources/Images/grid.png",
+    "examples/models/gltf/ShaderBall.glb",
+    "examples/textures/brick_bump.jpg",
+    "examples/textures/brick_diffuse.jpg",
+    "examples/textures/brick_roughness.jpg",
+    "examples/textures/equirectangular/san_giuseppe_bridge_2k.hdr"
+  ],
+  "webgpu_loader_texture_ktx2": [
+    "examples/fonts/droid/droid_sans_mono_regular.typeface.json",
+    "examples/textures/ktx2/2d_astc4x4.ktx2",
+    "examples/textures/ktx2/2d_bc1.ktx2",
+    "examples/textures/ktx2/2d_bc3.ktx2",
+    "examples/textures/ktx2/2d_bc4.ktx2",
+    "examples/textures/ktx2/2d_bc5.ktx2",
+    "examples/textures/ktx2/2d_bc7.ktx2",
+    "examples/textures/ktx2/2d_etc1.ktx2",
+    "examples/textures/ktx2/2d_etc1s.ktx2",
+    "examples/textures/ktx2/2d_etc2.ktx2",
+    "examples/textures/ktx2/2d_r11g11b10_linear.ktx2",
+    "examples/textures/ktx2/2d_rgb9e5_linear.ktx2",
+    "examples/textures/ktx2/2d_rgba16_linear.ktx2",
+    "examples/textures/ktx2/2d_rgba32_linear.ktx2",
+    "examples/textures/ktx2/2d_rgba8.ktx2",
+    "examples/textures/ktx2/2d_rgba8_linear.ktx2",
+    "examples/textures/ktx2/2d_uastc.ktx2"
   ],
   "webgpu_materials": [
     "examples/textures/alphaMap.jpg",
@@ -221,6 +379,18 @@
     "examples/textures/cube/angus/cube_m08_c04.jpg",
     "examples/textures/cube/angus/cube_m08_c05.jpg"
   ],
+  "webgpu_materials_displacementmap": [
+    "examples/models/obj/ninja/ao.jpg",
+    "examples/models/obj/ninja/displacement.jpg",
+    "examples/models/obj/ninja/ninjaHead_Low.obj",
+    "examples/models/obj/ninja/normal.png",
+    "examples/textures/cube/SwedishRoyalCastle/nx.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/ny.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/nz.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/px.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/py.jpg",
+    "examples/textures/cube/SwedishRoyalCastle/pz.jpg"
+  ],
   "webgpu_materials_envmaps": [
     "examples/textures/cube/Bridge2/negx.jpg",
     "examples/textures/cube/Bridge2/negy.jpg",
@@ -228,6 +398,37 @@
     "examples/textures/cube/Bridge2/posx.jpg",
     "examples/textures/cube/Bridge2/posy.jpg",
     "examples/textures/cube/Bridge2/posz.jpg"
+  ],
+  "webgpu_materials_envmaps_bpcem": [
+    "examples/jsm/lights/RectAreaLightTexturesLib.js",
+    "examples/textures/brick_bump.jpg",
+    "examples/textures/brick_diffuse.jpg",
+    "examples/textures/lava/lavatile.jpg"
+  ],
+  "webgpu_materials_envmaps_groundprojected": [
+    "examples/models/gltf/ferrari.glb",
+    "examples/models/gltf/ferrari_ao.png",
+    "examples/textures/equirectangular/blouberg_sunrise_2_1k.hdr"
+  ],
+  "webgpu_materials_lightmap": [
+    "examples/models/json/lightmap/lightmap-ao-shadow.png",
+    "examples/models/json/lightmap/lightmap.json",
+    "examples/models/json/lightmap/rocks.jpg",
+    "examples/models/json/lightmap/stone.jpg"
+  ],
+  "webgpu_materials_matcap": [
+    "examples/models/gltf/LeePerrySmith/Infinite-Level_02_Tangent_SmoothUV.jpg",
+    "examples/models/gltf/LeePerrySmith/LeePerrySmith.glb",
+    "examples/textures/matcaps/040full.exr"
+  ],
+  "webgpu_materials_retroreflection": [],
+  "webgpu_materials_sss": [
+    "examples/models/fbx/bunny_thickness.jpg",
+    "examples/models/fbx/stanford-bunny.fbx"
+  ],
+  "webgpu_materials_texture_html": [
+    "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg",
+    "examples/webgpu_materials_texture_html.html"
   ],
   "webgpu_materials_texture_manualmipmap": [
     "examples/textures/758px-Canestra_di_frutta_(Caravaggio).jpg"
@@ -237,6 +438,18 @@
   ],
   "webgpu_materials_transmission": [
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_materials_video": [
+    "examples/textures/sintel.mp4"
+  ],
+  "webgpu_materialx_noise": [
+    "examples/fonts/helvetiker_regular.typeface.json",
+    "examples/textures/cube/pisaHDR/nx.hdr",
+    "examples/textures/cube/pisaHDR/ny.hdr",
+    "examples/textures/cube/pisaHDR/nz.hdr",
+    "examples/textures/cube/pisaHDR/px.hdr",
+    "examples/textures/cube/pisaHDR/py.hdr",
+    "examples/textures/cube/pisaHDR/pz.hdr"
   ],
   "webgpu_mesh_batch": [],
   "webgpu_mirror": [
@@ -248,6 +461,9 @@
     "examples/fonts/helvetiker_regular.typeface.json"
   ],
   "webgpu_morphtargets": [],
+  "webgpu_morphtargets_face": [
+    "examples/models/gltf/facecap.glb"
+  ],
   "webgpu_mrt": [
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.bin",
     "examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf",
@@ -257,6 +473,9 @@
     "examples/models/gltf/DamagedHelmet/glTF/Default_metalRoughness.jpg",
     "examples/models/gltf/DamagedHelmet/glTF/Default_normal.jpg",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
+  ],
+  "webgpu_mrt_mask": [
+    "examples/models/gltf/Michelle.glb"
   ],
   "webgpu_multiple_rendertargets": [
     "examples/textures/hardwood2_diffuse.jpg"
@@ -269,7 +488,19 @@
     "examples/textures/waternormals.jpg"
   ],
   "webgpu_oit": [],
+  "webgpu_parallax_uv": [
+    "examples/textures/ambientcg/Ice002_1K-JPG_Color.jpg",
+    "examples/textures/ambientcg/Ice002_1K-JPG_Displacement.jpg",
+    "examples/textures/ambientcg/Ice002_1K-JPG_NormalGL.jpg",
+    "examples/textures/ambientcg/Ice002_1K-JPG_Roughness.jpg",
+    "examples/textures/ambientcg/Ice003_1K-JPG_Color.jpg",
+    "examples/textures/equirectangular/752-hdri-skies-com_1k.hdr"
+  ],
   "webgpu_particles": [
+    "examples/textures/opengameart/smoke1.png"
+  ],
+  "webgpu_particles_soft": [
+    "examples/models/ply/binary/Lucy100k.ply",
     "examples/textures/opengameart/smoke1.png"
   ],
   "webgpu_pmrem_cubemap": [
@@ -345,6 +576,9 @@
     "examples/models/gltf/bath_day.glb",
     "examples/textures/equirectangular/spruit_sunrise_2k.hdr.jpg"
   ],
+  "webgpu_postprocessing_fog": [
+    "examples/models/ply/binary/Lucy100k.ply"
+  ],
   "webgpu_postprocessing_fxaa": [],
   "webgpu_postprocessing_godrays": [
     "examples/models/gltf/godrays_demo.glb"
@@ -381,6 +615,7 @@
   ],
   "webgpu_postprocessing_ssaa": [],
   "webgpu_postprocessing_ssgi": [],
+  "webgpu_postprocessing_ssgi_ballpool": [],
   "webgpu_postprocessing_ssr": [
     "examples/models/gltf/steampunk_camera.glb"
   ],
@@ -398,16 +633,55 @@
     "examples/textures/transition/transition6.png"
   ],
   "webgpu_procedural_texture": [],
+  "webgpu_reflection": [
+    "examples/textures/floors/FloorsCheckerboard_S_Diffuse.jpg",
+    "examples/textures/floors/FloorsCheckerboard_S_Normal.jpg"
+  ],
+  "webgpu_reflection_blurred": [
+    "examples/models/gltf/Michelle.glb",
+    "examples/textures/uv_grid_directx.jpg"
+  ],
+  "webgpu_reflection_roughness": [
+    "examples/textures/equirectangular/spruit_sunrise_2k.hdr.jpg",
+    "examples/textures/noises/perlin/rgb-256x256.png",
+    "examples/textures/uv_grid_directx.jpg"
+  ],
+  "webgpu_rendertarget_2d-array_3d": [
+    "examples/fonts/droid/droid_sans_mono_regular.typeface.json",
+    "examples/textures/3d/head256x256x109.zip"
+  ],
+  "webgpu_reversed_depth_buffer": [
+    "examples/fonts/gentilis_bold.typeface.json"
+  ],
   "webgpu_rtt": [
     "examples/textures/uv_grid_opengl.jpg"
   ],
+  "webgpu_sandbox": [
+    "examples/textures/ktx2/2d_uastc.ktx2",
+    "examples/textures/transition/transition1.png",
+    "examples/textures/uv_grid_opengl.jpg"
+  ],
+  "webgpu_sculpt": [],
+  "webgpu_shadertoy": [],
+  "webgpu_shadow_contact": [],
   "webgpu_shadowmap": [],
+  "webgpu_shadowmap_array": [],
+  "webgpu_shadowmap_csm": [],
   "webgpu_shadowmap_opacity": [
     "examples/models/gltf/DragonAttenuation.glb"
   ],
   "webgpu_shadowmap_pointlight": [],
+  "webgpu_shadowmap_progressive": [
+    "examples/models/gltf/ShadowmappableMesh.glb"
+  ],
   "webgpu_shadowmap_vsm": [],
   "webgpu_skinning": [
+    "examples/models/gltf/Michelle.glb"
+  ],
+  "webgpu_skinning_instancing": [
+    "examples/models/gltf/Michelle.glb"
+  ],
+  "webgpu_skinning_instancing_individual": [
     "examples/models/gltf/Michelle.glb"
   ],
   "webgpu_skinning_points": [
@@ -417,10 +691,14 @@
   "webgpu_sprites": [
     "examples/textures/sprite1.png"
   ],
+  "webgpu_storage_buffer": [],
   "webgpu_struct_drawindirect": [],
   "webgpu_texturegather": [],
   "webgpu_texturegrad": [
     "examples/textures/uv_grid_opengl.jpg"
+  ],
+  "webgpu_textures_2d-array": [
+    "examples/textures/3d/head256x256x109.zip"
   ],
   "webgpu_textures_2d-array_compressed": [
     "examples/textures/spiritedaway.ktx2"
@@ -428,10 +706,15 @@
   "webgpu_textures_partialupdate": [
     "examples/textures/carbon/Carbon.png"
   ],
+  "webgpu_tonemapping": [
+    "examples/models/gltf/venice_mask.glb",
+    "examples/textures/equirectangular/venice_sunset_1k.hdr"
+  ],
   "webgpu_tsl_angular_slicing": [
     "examples/models/gltf/gears.glb",
     "examples/textures/equirectangular/royal_esplanade_2k.hdr.jpg"
   ],
+  "webgpu_tsl_compute_attractors_particles": [],
   "webgpu_tsl_earth": [
     "examples/textures/planets/earth_bump_roughness_clouds_4096.jpg",
     "examples/textures/planets/earth_day_4096.jpg",
@@ -444,10 +727,21 @@
   "webgpu_tsl_interoperability": [
     "examples/textures/planets/earth_lights_2048.png"
   ],
+  "webgpu_tsl_procedural_terrain": [
+    "examples/textures/equirectangular/pedestrian_overpass_1k.hdr"
+  ],
   "webgpu_tsl_raging_sea": [],
   "webgpu_tsl_vfx_flames": [
     "examples/textures/noises/perlin/rgb-256x256.png",
     "examples/textures/noises/voronoi/grayscale-256x256.png"
+  ],
+  "webgpu_tsl_vfx_linkedparticles": [],
+  "webgpu_tsl_vfx_tornado": [
+    "examples/textures/noises/perlin/rgb-256x256.png"
+  ],
+  "webgpu_tsl_wood": [
+    "examples/fonts/helvetiker_regular.typeface.json",
+    "examples/textures/equirectangular/san_giuseppe_bridge_2k.hdr"
   ],
   "webgpu_upscaling_fsr1": [
     "examples/models/gltf/LittlestTokyo.glb"
@@ -455,7 +749,24 @@
   "webgpu_upscaling_taau": [
     "examples/models/gltf/LittlestTokyo.glb"
   ],
+  "webgpu_volume_caustics": [
+    "examples/models/gltf/duck.glb",
+    "examples/textures/opengameart/Caustic_Free.jpg"
+  ],
+  "webgpu_volume_cloud": [],
+  "webgpu_volume_fire": [],
+  "webgpu_volume_lighting": [
+    "examples/textures/colors.png"
+  ],
+  "webgpu_volume_lighting_rectarea": [
+    "examples/jsm/lights/RectAreaLightTexturesLib.js"
+  ],
+  "webgpu_volume_lighting_traa": [
+    "examples/textures/colors.png"
+  ],
   "webgpu_volume_perlin": [],
+  "webgpu_vxgi": [],
+  "webgpu_vxgi_sponza": [],
   "webgpu_water": [
     "examples/models/gltf/pool.glb",
     "examples/textures/equirectangular/moonless_golf_2k.hdr.jpg",

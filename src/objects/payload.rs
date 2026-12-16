@@ -19,8 +19,8 @@ use crate::lights::LightObject;
 use crate::materials::MeshBasicNodeMaterial;
 use crate::math::{Matrix4, Sphere};
 use crate::objects::{
-    BatchedMesh, ClippingGroup, InstancedBufferAttribute, InstancedMesh, Line, Mesh, Points,
-    SkinnedMesh, Sprite,
+    BatchedMesh, ClippingGroup, InstancedBufferAttribute, InstancedMesh, Line, LodState, Mesh,
+    Points, SkinnedMesh, Sprite,
 };
 
 /// The subclass state of one [`crate::core::Object3D`].
@@ -33,6 +33,8 @@ pub enum Payload {
     /// A plain `Object3D`, a `Group` or a `Bone`: nothing to draw.
     #[default]
     None,
+    /// Distance-dependent child visibility.
+    Lod(LodState),
     /// `Mesh.geometry` / `Mesh.material`.
     Mesh(Mesh),
     /// `InstancedMesh extends Mesh`.
@@ -72,6 +74,7 @@ impl fmt::Debug for Payload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Payload::None => "None",
+            Payload::Lod(_) => "LOD",
             Payload::Mesh(_) => "Mesh",
             Payload::InstancedMesh(_) => "InstancedMesh",
             Payload::SkinnedMesh(_) => "SkinnedMesh",
@@ -93,6 +96,27 @@ impl fmt::Debug for Payload {
 }
 
 impl Payload {
+    /// Whether this node selects a level of detail.
+    pub fn is_lod(&self) -> bool {
+        matches!(self, Self::Lod(_))
+    }
+
+    /// Level selection state of an LOD node.
+    pub fn lod(&self) -> Option<&LodState> {
+        match self {
+            Self::Lod(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    /// Mutable level selection state of an LOD node.
+    pub fn lod_mut(&mut self) -> Option<&mut LodState> {
+        match self {
+            Self::Lod(state) => Some(state),
+            _ => None,
+        }
+    }
+
     /// `object.isMesh` — true for `InstancedMesh` too, exactly as in three.js
     /// where `InstancedMesh extends Mesh`.
     pub fn is_mesh(&self) -> bool {
@@ -292,6 +316,11 @@ impl Payload {
             // `Sprite.intersectsFrustum( frustum )` is
             // `frustum.intersectsSprite( this )`, whose sphere is this.
             Payload::Sprite(sprite) => Some(sprite.bounding_sphere_in(matrix_world)),
+            Payload::BatchedMesh(batch) => {
+                let mut sphere = batch.bounding_sphere?;
+                sphere.apply_matrix4(matrix_world);
+                Some(sphere)
+            }
             Payload::InstancedMesh(instanced) => match instanced.bounding_sphere {
                 Some(bounding_sphere) => {
                     let mut sphere = bounding_sphere;
@@ -411,6 +440,10 @@ impl Payload {
     pub(crate) fn count(&self) -> u32 {
         match self {
             Payload::InstancedMesh(instanced) => instanced.count as u32,
+            Payload::SkinnedMesh(skin) => {
+                let capacity = skin.instance_matrix.as_ref().map_or(1, |a| a.count());
+                skin.mesh.count.unwrap_or(capacity).min(capacity) as u32
+            }
             Payload::Points(points) => points.count.unwrap_or(1) as u32,
             Payload::Sprite(sprite) => sprite.count as u32,
             // An instanced geometry's `instanceCount` (a `LineSegments2`'s
@@ -424,6 +457,7 @@ impl Payload {
     pub fn instance_matrix(&self) -> Option<&InstancedBufferAttribute> {
         match self {
             Payload::InstancedMesh(instanced) => Some(&instanced.instance_matrix),
+            Payload::SkinnedMesh(skin) => skin.instance_matrix.as_ref(),
             _ => None,
         }
     }

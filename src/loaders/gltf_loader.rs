@@ -29,7 +29,7 @@
 //! `coffeeMug.glb` is one.
 //!
 //! The PBR material extensions `KHR_materials_anisotropy`, `_clearcoat`,
-//! `_diffuse_roughness`, `_emissive_strength`, `_ior`, `_iridescence`,
+//! `_diffuse_roughness`, `_dispersion`, `_emissive_strength`, `_ior`, `_iridescence`,
 //! `_sheen`, `_specular`, `_transmission` and `_volume` are read into
 //! [`GltfMaterial`] and onto the built material, as three's
 //! `GLTFMaterials*Extension.extendMaterialParams` do. `KHR_texture_transform`
@@ -44,7 +44,7 @@
 //! that merely uses it loads without it, as in three.
 //!
 //! Not ported (explicit TODOs): every other extension (among them
-//! `KHR_lights_punctual`, `KHR_materials_dispersion`, `EXT_texture_avif` and
+//! `KHR_lights_punctual`, `EXT_texture_avif` and
 //! `EXT_mesh_gpu_instancing`), `CUBICSPLINE` interpolation (needs
 //! `GLTFCubicSplineInterpolant`), cameras, primitive-key geometry
 //! deduplication and the `groups` it implies, and
@@ -283,6 +283,8 @@ pub struct GltfMaterial {
     pub clearcoat_normal_texture: Option<GltfTextureRef>,
     /// `KHR_materials_clearcoat.clearcoatNormalTexture.scale`, default 1.
     pub clearcoat_normal_scale: f64,
+    /// `KHR_materials_dispersion.dispersion` (default 0 when present).
+    pub dispersion: Option<f64>,
     /// `KHR_materials_transmission.transmissionFactor` (default 0).
     pub transmission_factor: Option<f64>,
     /// `KHR_materials_transmission.transmissionTexture`, a data map (R =
@@ -484,7 +486,12 @@ impl Gltf {
     /// `mixer.clipAction( &gltf.animations[ 0 ], None, None )` writes into the
     /// tree.
     pub fn scene_resolver(&self) -> SceneResolver {
-        let mut resolver = SceneResolver::new(self.scene.clone());
+        self.scene_resolver_for(&self.scene)
+    }
+
+    /// Bind clips to a subtree moved out of `gltf.scene`, as in Face Cap.
+    pub fn scene_resolver_for(&self, root: &ObjectRef) -> SceneResolver {
+        let mut resolver = SceneResolver::new(root.clone());
 
         for primitive in &self.primitives {
             resolver.add_morph_target_influences(
@@ -1193,7 +1200,7 @@ impl GltfLoader {
                 format!("{sanitized}_{count}")
             }
             None => {
-                self.node_names_used.insert(sanitized.clone(), 1);
+                self.node_names_used.insert(sanitized.clone(), 0);
                 sanitized
             }
         }
@@ -1235,7 +1242,7 @@ impl GltfLoader {
 
     /// `GLTFParser.loadMesh` + `loadGeometries` + `addPrimitiveAttributes`.
     fn load_mesh(
-        &self,
+        &mut self,
         index: usize,
         node: &ObjectRef,
         skin: Option<usize>,
@@ -1273,6 +1280,18 @@ impl GltfLoader {
             })
             .unwrap_or_default();
 
+        // GLTFParser.loadMesh gives a single primitive its mesh name before
+        // _loadNodeShallow applies the optional node name. An empty name
+        // would bind a weights track to the animation root instead.
+        if primitive_defs.len() == 1 && node.borrow().name.is_empty() {
+            let fallback = format!("mesh_{index}");
+            let name = mesh_def
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&fallback);
+            node.borrow_mut().name = self.create_unique_name(Some(name));
+        }
         let mut out = Vec::new();
         let mesh_name = node.borrow().name.clone();
 
@@ -1732,6 +1751,10 @@ impl GltfLoader {
                     .pointer("/extensions/KHR_materials_clearcoat/clearcoatNormalTexture/scale")
                     .and_then(Value::as_f64)
                     .unwrap_or(1.0),
+                // `GLTFMaterialsDispersionExtension.extendMaterialParams`
+                dispersion: material_def
+                    .pointer("/extensions/KHR_materials_dispersion")
+                    .map(|ext| ext.get("dispersion").and_then(Value::as_f64).unwrap_or(0.0)),
                 // `GLTFMaterialsTransmission.extendMaterialParams`
                 transmission_factor: material_def
                     .pointer("/extensions/KHR_materials_transmission")
@@ -2155,6 +2178,7 @@ impl GltfLoader {
             || material.anisotropy_strength.is_some()
             || material.iridescence.is_some()
             || material.clearcoat_factor.is_some()
+            || material.dispersion.is_some()
             || material.transmission_factor.is_some()
             || material.thickness_factor.is_some();
         let mut out = if physical {
@@ -2324,6 +2348,9 @@ impl GltfLoader {
             out.clearcoat_normal_scale = Vector2::new(scale, scale);
         }
 
+        if let Some(dispersion) = material.dispersion {
+            out.dispersion = dispersion;
+        }
         // `GLTFMaterialsTransmission` / `GLTFMaterialsVolume`.
         if let Some(factor) = material.transmission_factor {
             out.transmission = factor;
@@ -2408,6 +2435,14 @@ impl GltfLoader {
 
                 let (times, _) = self.accessor(input)?;
                 let (mut values, _) = self.accessor(output)?;
+                // GLTFParser._getArrayFromAccessor stores normalized samples
+                // in Float32Array before interpolating. Ordinary float samples
+                // already went through that rounding in the file.
+                if self.json["accessors"][output]["normalized"] == true {
+                    for value in &mut values {
+                        *value = f64::from(*value as f32);
+                    }
+                }
 
                 let interpolation = match sampler
                     .get("interpolation")
@@ -2625,6 +2660,7 @@ const SUPPORTED_EXTENSIONS: &[&str] = &[
     "KHR_materials_anisotropy",
     "KHR_materials_clearcoat",
     "KHR_materials_diffuse_roughness",
+    "KHR_materials_dispersion",
     "KHR_materials_emissive_strength",
     "KHR_materials_ior",
     "KHR_materials_iridescence",

@@ -285,9 +285,9 @@ fn sort(intersects: &mut [Intersection]) {
 
 /// `intersect( object, raycaster, intersects, recursive )`.
 ///
-/// The layer test gates the object's own `raycast()` only: its children are
-/// visited either way. three's `propagate` flag, which a `raycast()` that
-/// returns `false` clears, exists for `LOD`, which is not ported.
+/// A layer mismatch skips only the object's own raycast. In the pinned
+/// Three.js revision LOD.raycast also permits traversal of all children
+/// when recursive is true. Pass false to pick only the selected level.
 fn intersect(
     object: &ObjectRef,
     raycaster: &Raycaster,
@@ -321,6 +321,15 @@ impl ObjectRef {
         let scale = object.scale;
         match &mut object.payload {
             Payload::None | Payload::Light(_) | Payload::ClippingGroup(_) => {}
+            Payload::Lod(lod) => {
+                let mut position = Vector3::ZERO;
+                position.set_from_matrix_position(&matrix_world);
+                let distance = raycaster.ray.origin.distance_to(&position);
+                if let Some(child) = lod.get_object_for_distance(distance) {
+                    drop(object);
+                    child.raycast(raycaster, intersects);
+                }
+            }
             Payload::Mesh(mesh) => {
                 if mesh.line_segments.is_some() {
                     crate::addons::lines::raycast(mesh, &matrix_world, self, raycaster, intersects);

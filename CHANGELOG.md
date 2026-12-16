@@ -8,7 +8,23 @@ have their own sections after the release they ship with. The format follows [Ke
 
 ### Added
 
-- Bézier animation playback for number, vector and color tracks, including
+- Native and web grading for the existing pool scene, plus a water tint test.
+- Seven graded WebGPU scenes for facial animation, material masks, displacement,
+  parallax, tone mapping, projected environments and volume clouds.
+- Half-float ping-pong storage textures with a five-frame GPU readback test.
+  The optional JPEG check misses the same pixels as Three.js on Apple M4.
+- Per-scene hashes of both comparison images and their capture logs.
+
+- Four WebGPU scenes covering wide wireframes, red-channel texture arrays,
+  glTF dispersion and Phong light maps. The glass scene also checks that
+  disabling dispersion fails the original reference.
+- Distance-based level selection, array-camera frustums, edge and wireframe
+  geometries, line distances, texture utilities, Clock and MathUtils helpers.
+- Local file loading with a manager and optional cache, clip arrays, STL,
+  PLY and a static Phong mesh subset of Three's JSON format.
+- A Rust Anything replay for geometry, LOD, texture sizing, URL handling,
+  random streams, UUIDs and normalized attributes.
+- Bézier animation playback for number, vector, color and quaternion tracks, including
   clip settings, per-component handles and linear fallback. Editing preserves
   curves when keys move. See the [verification notes](docs/verification.md).
 - Reproducible comparison with three.js for math and animation, a same-device
@@ -51,6 +67,10 @@ have their own sections after the release they ship with. The format follows [Ke
   `unnecessary_mut_passed` asks for `&scene`. `docs/api.md` decision 14.
 
 ### Fixed
+
+- Reserve index 65,535 for primitive restart. Size compressed mip levels in
+  blocks and update the actual first mip when replacing texture data.
+- Read the pinned wasm-bindgen version on macOS as well as Linux.
 
 - The viewer now saves the requested frame before collecting performance
   samples. It explains invalid arguments and missing scene assets. Try `--help`.

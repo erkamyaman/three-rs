@@ -26,7 +26,7 @@ use crate::textures::{
     CubeDepthTexture, CubeTexture, DataArrayTexture, DataTexture, DepthTexture, Texture,
 };
 
-pub use super::node::TextureSource;
+pub use super::node::{Interpolation, TextureSource};
 
 mod depth_aware_blur;
 mod gpgpu;
@@ -575,13 +575,37 @@ fn to_var_untagged(name: &'static str, value: NodeRef) -> NodeRef {
 
 /// `node.toVarying( name )`.
 pub fn to_varying(name: Option<&'static str>, value: NodeRef) -> NodeRef {
+    to_varying_with_interpolation(name, value, Interpolation::Default)
+}
+
+/// `varying( value, name ).setInterpolation( type, sampling )`. The choice
+/// belongs to this varying, so another use of the same input can sample it
+/// differently. Perspective interpolation requires floating-point values.
+pub fn to_varying_with_interpolation(
+    name: Option<&'static str>,
+    value: NodeRef,
+    interpolation: Interpolation,
+) -> NodeRef {
     let ty = value.ty();
-    NodeRef::new(Node::Varying(Rc::new(VaryingDef {
+    if matches!(
+        interpolation,
+        Interpolation::PerspectiveCentroid | Interpolation::PerspectiveSample
+    ) {
+        assert!(
+            matches!(ty, Type::F32 | Type::Vec2 | Type::Vec3 | Type::Vec4),
+            "three-rs: perspective interpolation requires float scalars or vectors"
+        );
+    }
+    let varying = Rc::new(VaryingDef {
         name,
         value,
         ty,
         flat: matches!(ty, Type::U32 | Type::I32),
-    })))
+    });
+    NodeRef::new(match interpolation {
+        Interpolation::Default => Node::Varying(varying),
+        mode => Node::InterpolatedVarying(varying, mode),
+    })
 }
 
 /// `outputStruct( ...members )` — `OutputStructNode`, for a material's
@@ -1443,6 +1467,15 @@ pub fn light_view_position(index: usize) -> NodeRef {
     )
 }
 
+/// The two half extents of an area light in this render's camera space.
+pub(crate) fn light_half_axes(index: usize) -> [NodeRef; 2] {
+    [
+        UniformSource::LightHalfWidth(index),
+        UniformSource::LightHalfHeight(index),
+    ]
+    .map(|source| uniform(source, Type::Vec3, UniformGroup::Render, None))
+}
+
 /// `HemisphereLightNode`'s two extra render-group uniforms: the ground colour
 /// (already multiplied by the light's intensity) and the light's **world**
 /// position, which `lightPosition( light )` resolves to.
@@ -1809,6 +1842,16 @@ pub fn material_clearcoat_roughness() -> NodeRef {
 pub fn material_transmission() -> NodeRef {
     uniform(
         UniformSource::MaterialTransmission,
+        Type::F32,
+        UniformGroup::Object,
+        None,
+    )
+}
+
+/// `materialDispersion`.
+pub fn material_dispersion() -> NodeRef {
+    uniform(
+        UniformSource::MaterialDispersion,
         Type::F32,
         UniformGroup::Object,
         None,
@@ -2569,10 +2612,8 @@ accessor!(
 /// the interpolated value is a `vec4` both ways and the fragment stage reads it
 /// whole.
 ///
-/// **Divergence, deliberate** (`docs/nodes.md` §10): three's
-/// `VertexColorNode.generate()` falls back to a white constant when the
-/// geometry has no `color` attribute at all. The port decides on
-/// `material.vertex_colors`, and the attribute has to be there.
+/// The material graph skips this multiply when there is no `color`
+/// attribute. Callers using this accessor directly need that attribute.
 pub fn vertex_color(item_size: usize) -> NodeRef {
     match item_size {
         4 => vertex_color_rgba(),
@@ -3809,6 +3850,19 @@ pub fn parallax_direction() -> NodeRef {
 pub fn parallax_uv(uv: impl Into<NodeRef>, scale: impl Into<NodeRef>) -> NodeRef {
     uv.into().sub(parallax_direction().mul(scale.into()))
 }
+
+/// Build [parallax_uv] with the same mapped view normal as the material.
+/// Three resolves normalView at shader build time. A graph assembled before
+/// material setup can supply that normal here for the derivative TBN frame.
+pub fn parallax_uv_with_normal(
+    uv: impl Into<NodeRef>,
+    scale: impl Into<NodeRef>,
+    normal: NodeRef,
+) -> NodeRef {
+    let _normal = push_context(|cx| cx.setup_normal = Some(normal));
+    parallax_uv(uv, scale)
+}
+
 /// `normalWorld` — `normalView` rotated out of view space.
 pub fn normal_world() -> NodeRef {
     let key = normal_key();
@@ -4174,6 +4228,12 @@ prop!(
     Type::F32
 );
 prop!(
+    /// `dispersion` — the `Dispersion` property.
+    dispersion,
+    "Dispersion",
+    Type::F32
+);
+prop!(
     /// `thickness` — the `Thickness` property.
     thickness,
     "Thickness",
@@ -4272,6 +4332,13 @@ pub(crate) fn texture_node(
     mode: SampleMode,
     ty: Type,
 ) -> NodeRef {
+    if let TextureSource::Texture2D(map) = &source {
+        assert!(
+            !map.is_array()
+                || matches!(mode, SampleMode::SampleLayer(_) | SampleMode::LoadLayer(_)),
+            "three-rs: use texture_array(map, uv, layer) to select an array layer"
+        );
+    }
     NodeRef::new(Node::Texture {
         texture: Rc::new(source),
         uv,
@@ -4794,7 +4861,8 @@ pub fn texture_bias(map: &Texture, coord: NodeRef, bias: NodeRef) -> NodeRef {
 }
 
 /// `texture( map, uv ).depth( layer )` — one layer of a
-/// `CompressedArrayTexture`, sampled (`webgpu_textures_2d-array_compressed`).
+/// sampled array or a nearest-filtered data array. Nearest layers use
+/// wrapped and clamped integer coordinates with no sampler.
 /// The uv is taken as given, with no uv matrix, as for [`texture_uv`].
 pub fn texture_array(map: &Texture, coord: NodeRef, layer: NodeRef) -> NodeRef {
     assert!(
@@ -4853,12 +4921,17 @@ pub fn equirect_direction(uv: impl Into<NodeRef>) -> NodeRef {
 /// this builds a fresh one per call, so bind it once per material when it is
 /// read in several places.
 pub fn matcap_uv() -> NodeRef {
+    matcap_uv_with_normal(normal_view())
+}
+
+/// Project a material's perturbed view-space normal onto the matcap.
+pub fn matcap_uv_with_normal(normal: NodeRef) -> NodeRef {
     let view = position_view_direction();
     let x = vec3_join(vec![view.z(), float(0.0), view.x().negate()]).normalize();
     let y = view.cross(x.clone());
     to_var(
         Some("matcapUV"),
-        vec2_join(vec![x.dot(normal_view()), y.dot(normal_view())])
+        vec2_join(vec![x.dot(normal.clone()), y.dot(normal)])
             .mul(0.495)
             .add(0.5),
     )
@@ -5847,6 +5920,14 @@ pub fn uniform_array_f32(values: &[f64]) -> UniformArray {
 }
 
 impl UniformArray {
+    /// `.element( i )` retaining all four packed components of a live array.
+    pub fn element_vec4(&self, index: NodeRef) -> NodeRef {
+        NodeRef::new(Node::BufferElement {
+            buffer: self.0.clone(),
+            index,
+        })
+    }
+
     /// `.element( i )` — `NodeBuffer_N.value[ i ].xyz`.
     pub fn element(&self, index: usize) -> NodeRef {
         NodeRef::new(Node::BufferElement {
@@ -5887,14 +5968,11 @@ impl UniformArray {
     }
 }
 
-/// `uniformArray( array )` over a `Vector3` array the application keeps
-/// changing — `LightProbeHelper`'s `uniformArray( lightProbe.sh.coefficients
-/// )`. `read` returns the elements already padded, four floats each, and is
-/// called every draw; `count` is the element count the WGSL declares.
-pub(crate) fn uniform_array_live(
-    count: usize,
-    read: impl Fn() -> Vec<f64> + 'static,
-) -> UniformArray {
+/// `uniformArray( array )` over a changing array, e.g. the coefficients in
+/// `LightProbeHelper` or the force sources in the attractor simulation.
+/// Each draw or compute dispatch calls `read` for the current values.
+/// Return `count` elements padded to four floats each, in XYZ(W) order.
+pub fn uniform_array_live(count: usize, read: impl Fn() -> Vec<f64> + 'static) -> UniformArray {
     UniformArray(Rc::new(BufferNode {
         id: crate::nodes::node::BufferId::next(),
         source: BufferSource::Live(crate::nodes::node::LiveValue::new(read)),
@@ -5927,36 +6005,37 @@ pub(crate) fn light_probe_sh(index: usize) -> UniformArray {
 /// the `2.0 * …` constants are folded the way JavaScript folds them, so the
 /// WGSL is three's character for character.
 pub fn get_sh_irradiance_at(normal: NodeRef, sh: &UniformArray) -> NodeRef {
+    sh_irradiance(normal, |i| sh.element(i))
+}
+
+pub(crate) fn sh_irradiance(normal: NodeRef, coefficient: impl Fn(usize) -> NodeRef) -> NodeRef {
     let (x, y, z) = (normal.x(), normal.y(), normal.z());
 
     // band 0
-    let mut result = sh.element(0).mul(0.886227);
+    let mut result = coefficient(0).mul(0.886227);
 
     // band 1
-    result = result.add(sh.element(1).mul(2.0 * 0.511664).mul(y.clone()));
-    result = result.add(sh.element(2).mul(2.0 * 0.511664).mul(z.clone()));
-    result = result.add(sh.element(3).mul(2.0 * 0.511664).mul(x.clone()));
+    result = result.add(coefficient(1).mul(2.0 * 0.511664).mul(y.clone()));
+    result = result.add(coefficient(2).mul(2.0 * 0.511664).mul(z.clone()));
+    result = result.add(coefficient(3).mul(2.0 * 0.511664).mul(x.clone()));
 
     // band 2
     result = result.add(
-        sh.element(4)
+        coefficient(4)
             .mul(2.0 * 0.429043)
             .mul(x.clone())
             .mul(y.clone()),
     );
     result = result.add(
-        sh.element(5)
+        coefficient(5)
             .mul(2.0 * 0.429043)
             .mul(y.clone())
             .mul(z.clone()),
     );
-    result = result.add(
-        sh.element(6)
-            .mul(z.mul(z.clone()).mul(0.743125).sub(0.247708)),
-    );
-    result = result.add(sh.element(7).mul(2.0 * 0.429043).mul(x.clone()).mul(z));
+    result = result.add(coefficient(6).mul(z.mul(z.clone()).mul(0.743125).sub(0.247708)));
+    result = result.add(coefficient(7).mul(2.0 * 0.429043).mul(x.clone()).mul(z));
     result.add(
-        sh.element(8)
+        coefficient(8)
             .mul(0.429043)
             .mul(x.mul(x.clone()).sub(y.mul(y.clone()))),
     )
@@ -7131,10 +7210,30 @@ pub fn light_target_direction(index: usize) -> NodeRef {
 /// `texture( depthTexture, uv ).compare( z )` — `ShadowFilterNode`'s
 /// `depthCompare`, which lowers to `textureSampleCompare`.
 pub fn shadow_map_compare(map: &DepthTexture, coord: NodeRef, z: NodeRef) -> NodeRef {
+    assert_eq!(map.layers(), 1, "use shadow_map_compare_layer for arrays");
     texture_node(
         TextureSource::ShadowMap(map.clone()),
         coord,
         SampleMode::Compare(z),
+        Type::F32,
+    )
+}
+
+/// `texture( depthTexture, uv ).depth( layer ).compare( z )` for a shadow array.
+pub fn shadow_map_compare_layer(
+    map: &DepthTexture,
+    coord: NodeRef,
+    layer: u32,
+    z: NodeRef,
+) -> NodeRef {
+    assert!(
+        map.layers() > 1 && layer < map.layers(),
+        "invalid shadow array layer"
+    );
+    texture_node(
+        TextureSource::ShadowMap(map.clone()),
+        coord,
+        SampleMode::CompareLayer(layer, z),
         Type::F32,
     )
 }

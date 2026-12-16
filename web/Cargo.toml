@@ -22,10 +22,14 @@ path = "src/main.rs"
 
 [dependencies]
 three-rs = { path = ".." }
+zip.workspace = true
 # `SurfaceTarget::Canvas` needs wgpu here too, and the version is pinned to the
 # library's so that both halves of the page are the one wgpu.
 wgpu = { workspace = true, features = ["std", "wgsl"] }
 serde_json = "1"
+# SPZ geometry decoding and packed GPU storage for the splat example.
+flate2 = "1"
+bytemuck = { version = "1", features = ["derive"] }
 
 # Everything below is the browser, and only builds there. Natively `main.rs` is
 # a `main` that does nothing (see its header), so `cargo build --workspace`
